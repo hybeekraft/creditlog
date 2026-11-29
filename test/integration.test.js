@@ -1369,8 +1369,10 @@ test('38. International Phone Input: self-hosted intl-tel-input assets, multi-co
     emailAutocompleteWrap: makeEl('emailAutocompleteWrap'),
     custPhone: makeEl('custPhone'),
     custPhoneError: makeEl('custPhoneError'),
+    custPhoneStatus: makeEl('custPhoneStatus'),
     altContactInput: makeEl('altContactInput'),
     altContactError: makeEl('altContactError'),
+    altContactStatus: makeEl('altContactStatus'),
     altContactWrap: makeEl('altContactWrap'),
     altContactLabel: makeEl('altContactLabel'),
     summaryProdTitle: makeEl('summaryProdTitle'),
@@ -1494,11 +1496,12 @@ test('38. International Phone Input: self-hosted intl-tel-input assets, multi-co
   assert.strictEqual(byId.custPhone.getAttribute('aria-invalid'), 'true');
   assert.ok(lastToast.includes('possible number length'));
 
-  // Enter valid UK mobile -> clears error and validationMessage without rendering status banner
+  // Enter valid UK mobile -> clears error, shows valid status, submits clean E.164
   byId.custPhone.value = '07712 345678';
   byId.custPhone.dispatch('input');
   assert.strictEqual(byId.custPhoneError.hidden, true);
-  assert.strictEqual(byId.custPhone.validationMessage, '');
+  assert.strictEqual(byId.custPhoneStatus.hidden, false);
+  assert.ok(byId.custPhoneStatus.textContent.includes('+447712345678'));
 
   // Toggle WhatsApp -> attaches altPhoneController; invalid WhatsApp contact blocks submission; Email destroys controller
   ctx.selectChannel('WhatsApp');
