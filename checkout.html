@@ -52,7 +52,7 @@
               </div>
               <div class="form-group-item">
                 <label for="custPhone">Phone / WhatsApp Number *</label>
-                <input type="tel" id="custPhone" placeholder="e.g. +234 812 345 6789" required>
+                <input type="tel" id="custPhone" inputmode="tel" autocomplete="tel" maxlength="14" pattern="^\+[1-9]\d{7,12}$" placeholder="e.g. +2348123456789" required>
               </div>
             </div>
             <div class="form-group-item">
@@ -197,6 +197,25 @@
     let isNavigatingToPayment = false;
 
     const PENDING_CHECKOUT_KEY = 'creditlog_pending_checkout';
+    const INTL_PHONE_REGEX = /^\+[1-9]\d{7,12}$/;
+    const PHONE_FORMAT_ERROR = 'Phone number must start with + and country code, digits only (8-13 digits, e.g. +2348123456789).';
+
+    // Strip spaces/non-digits on input or paste while preserving leading '+' and max 13 digits.
+    function sanitizePhoneInput(raw) {
+      const trimmed = String(raw || '').trim();
+      const digits = trimmed.replace(/\D/g, '').slice(0, 13);
+      return trimmed.startsWith('+') ? '+' + digits : digits;
+    }
+
+    function bindPhoneSanitizer(el, shouldSanitize) {
+      if (!el || el.dataset.phoneBound) return;
+      el.dataset.phoneBound = '1';
+      el.addEventListener('input', () => {
+        if (!shouldSanitize()) return;
+        const clean = sanitizePhoneInput(el.value);
+        if (el.value !== clean) el.value = clean;
+      });
+    }
 
     // Cancel and go back
     async function handleCancel() {
@@ -399,10 +418,12 @@
         if (pending && String(pending.productId) === String(currentProductId)) {
           if (pending.customerName) document.getElementById('custName').value = pending.customerName;
           if (pending.customerEmail) document.getElementById('custEmail').value = pending.customerEmail;
-          if (pending.customerPhone) document.getElementById('custPhone').value = pending.customerPhone;
+          if (pending.customerPhone) document.getElementById('custPhone').value = sanitizePhoneInput(pending.customerPhone);
           if (pending.deliveryChannel) selectChannel(pending.deliveryChannel);
           if (pending.deliveryContact && pending.deliveryContact !== pending.customerPhone && pending.deliveryContact !== pending.customerEmail) {
-            document.getElementById('altContactInput').value = pending.deliveryContact;
+            document.getElementById('altContactInput').value = pending.deliveryChannel === 'WhatsApp'
+              ? sanitizePhoneInput(pending.deliveryContact)
+              : pending.deliveryContact;
           }
           if (pending.productSpecificInfo) document.getElementById('productSpecificInput').value = pending.productSpecificInfo;
           if (pending.notes) document.getElementById('orderNotes').value = pending.notes;
@@ -418,13 +439,13 @@
           const savedCust = JSON.parse(localStorage.getItem('creditlog_last_customer') || '{}');
           if (savedCust.name) document.getElementById('custName').value = savedCust.name;
           if (savedCust.email) document.getElementById('custEmail').value = savedCust.email;
-          if (savedCust.phone) document.getElementById('custPhone').value = savedCust.phone;
+          if (savedCust.phone) document.getElementById('custPhone').value = sanitizePhoneInput(savedCust.phone);
         }
       } catch (e) {
         const savedCust = JSON.parse(localStorage.getItem('creditlog_last_customer') || '{}');
         if (savedCust.name) document.getElementById('custName').value = savedCust.name;
         if (savedCust.email) document.getElementById('custEmail').value = savedCust.email;
-        if (savedCust.phone) document.getElementById('custPhone').value = savedCust.phone;
+        if (savedCust.phone) document.getElementById('custPhone').value = sanitizePhoneInput(savedCust.phone);
       }
 
       // Get price quote from server
@@ -500,12 +521,22 @@
 
       const altWrap = document.getElementById('altContactWrap');
       const altLabel = document.getElementById('altContactLabel');
+      const altInput = document.getElementById('altContactInput');
       if (chan === 'WhatsApp') {
         altWrap.style.display = 'block';
         altLabel.textContent = 'WhatsApp Number (or leave blank to use phone above)';
+        if (altInput) {
+          altInput.placeholder = 'e.g. +2348123456789 (or leave blank)';
+          altInput.maxLength = 14;
+          altInput.value = sanitizePhoneInput(altInput.value);
+        }
       } else if (chan === 'Telegram') {
         altWrap.style.display = 'block';
         altLabel.textContent = 'Telegram Username / Handle (@username)';
+        if (altInput) {
+          altInput.placeholder = 'Enter contact handle or leave blank to use phone';
+          altInput.removeAttribute('maxlength');
+        }
       } else {
         altWrap.style.display = 'none';
       }
@@ -515,8 +546,15 @@
     function handleProceedToPayment() {
       const name = document.getElementById('custName').value.trim();
       const email = document.getElementById('custEmail').value.trim();
-      const phone = document.getElementById('custPhone').value.trim();
-      const altContact = document.getElementById('altContactInput').value.trim();
+      const phoneEl = document.getElementById('custPhone');
+      const phone = sanitizePhoneInput(phoneEl.value);
+      phoneEl.value = phone;
+      const altEl = document.getElementById('altContactInput');
+      let altContact = altEl ? altEl.value.trim() : '';
+      if (selectedDeliveryChannel === 'WhatsApp' && altContact) {
+        altContact = sanitizePhoneInput(altContact);
+        altEl.value = altContact;
+      }
       const productSpecific = document.getElementById('productSpecificInput').value.trim();
       const notes = document.getElementById('orderNotes').value.trim();
 
@@ -530,9 +568,14 @@
         document.getElementById('custEmail').focus();
         return;
       }
-      if (!phone) {
-        showToast('Please enter your Phone / WhatsApp Number.');
-        document.getElementById('custPhone').focus();
+      if (!INTL_PHONE_REGEX.test(phone)) {
+        showToast(PHONE_FORMAT_ERROR);
+        phoneEl.focus();
+        return;
+      }
+      if (selectedDeliveryChannel === 'WhatsApp' && altContact && !INTL_PHONE_REGEX.test(altContact)) {
+        showToast(PHONE_FORMAT_ERROR);
+        if (altEl) altEl.focus();
         return;
       }
 
@@ -586,7 +629,11 @@
       }
     });
 
-    document.addEventListener('DOMContentLoaded', initCheckout);
+    document.addEventListener('DOMContentLoaded', () => {
+      bindPhoneSanitizer(document.getElementById('custPhone'), () => true);
+      bindPhoneSanitizer(document.getElementById('altContactInput'), () => selectedDeliveryChannel === 'WhatsApp');
+      initCheckout();
+    });
 
     window.addEventListener('currencychange', async () => {
       await fetchServerQuote();

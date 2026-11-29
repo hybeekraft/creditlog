@@ -1864,13 +1864,32 @@ const server = http.createServer(async (req, res) => {
 
     const finalName = customerName || body.name;
     const finalEmail = customerEmail || body.email;
-    const finalPhone = customerPhone || body.phone || '';
+    const normalizePhone = val => String(val || '').trim().replace(/[\s-]+/g, '');
+    const intlPhoneRe = /^\+[1-9]\d{7,12}$/;
+    const finalPhone = normalizePhone(customerPhone || body.phone || '');
+    const channelName = String(deliveryChannel || 'Email').trim() || 'Email';
+    let finalDeliveryContact = String(deliveryContact || '').trim();
 
     if (!finalName || !finalEmail) {
       return sendJSON(res, 400, { 
         success: false, 
         message: 'Missing required customer fields: Full Name and Email Address are required.' 
       });
+    }
+    if (!intlPhoneRe.test(finalPhone)) {
+      return sendJSON(res, 422, {
+        success: false,
+        message: 'Phone number must start with + and country code (8-13 numeric digits, e.g. +2348123456789).'
+      });
+    }
+    if (channelName.toLowerCase() === 'whatsapp' && finalDeliveryContact) {
+      finalDeliveryContact = normalizePhone(finalDeliveryContact);
+      if (!intlPhoneRe.test(finalDeliveryContact)) {
+        return sendJSON(res, 422, {
+          success: false,
+          message: 'WhatsApp number must start with + and country code (8-13 numeric digits, e.g. +2348123456789).'
+        });
+      }
     }
 
     const products = getAllProducts();
@@ -1913,8 +1932,8 @@ const server = http.createServer(async (req, res) => {
       customerName: finalName,
       customerEmail: finalEmail,
       customerPhone: finalPhone,
-      deliveryChannel: deliveryChannel || 'Email',
-      deliveryContact: deliveryContact || finalPhone || finalEmail,
+      deliveryChannel: channelName,
+      deliveryContact: finalDeliveryContact || finalPhone || finalEmail,
       productSpecificInfo: productSpecificInfo || '',
       notes: notes || body.notes || '',
       product: productTitle,

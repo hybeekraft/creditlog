@@ -161,6 +161,29 @@ class WebApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(captured["success_url"].startswith("https://creditlog.com/success.html?orderId="))
         self.assertEqual(captured["cancel_url"], "https://creditlog.com/payment.html")
 
+    async def test_customer_phone_requires_plus_country_code_and_max_13_digits(self):
+        bot.save_bank_accounts([{"bank_name": "Test Bank", "account_number": "1234567890", "account_name": "CreditLog"}])
+        base_payload = {
+            "productId": self.product_id, "quantity": 1, "customerName": "Test Buyer",
+            "customerEmail": "buyer@example.com", "gateway": "bank", "currency": "USD",
+        }
+        for bad_phone in ("", "08000000000", "2348000000000", "+034800000000", "+2341234", "+23480000000001", "+2348000abc000"):
+            res = await self.client.post("/api/orders/create", headers=self.headers, json={**base_payload, "customerPhone": bad_phone})
+            self.assertEqual(res.status, 422, f"Expected 422 for phone {bad_phone!r}")
+
+        wa_bad = await self.client.post("/api/orders/create", headers=self.headers, json={
+            **base_payload, "customerPhone": "+2348000000000", "deliveryChannel": "WhatsApp", "deliveryContact": "08001112222",
+        })
+        self.assertEqual(wa_bad.status, 422)
+
+        spaced_ok = await self.client.post("/api/orders/create", headers=self.headers, json={
+            **base_payload, "customerPhone": "+234 800-000-0000", "deliveryChannel": "WhatsApp", "deliveryContact": "+234 800-111-2222",
+        })
+        self.assertEqual(spaced_ok.status, 201)
+        body = await spaced_ok.json()
+        self.assertEqual(body["order"]["customerPhone"], "+2348000000000")
+        self.assertEqual(body["order"]["deliveryContact"], "+2348001112222")
+
 
 if __name__ == "__main__":
     unittest.main()

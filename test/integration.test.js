@@ -1045,6 +1045,9 @@ test('35. Dedicated Payment Page Flow: checkout.html transitions to payment.html
   assert.ok(!checkoutHtml.includes('3. Payment Gateway'), 'checkout.html must not embed Section 3 payment gateway selection');
   assert.ok(!checkoutHtml.includes('id="paymentGatewayModal"'), 'checkout.html must not embed gateway modal');
   assert.ok(!checkoutHtml.includes('summaryProdOption'), 'checkout.html must not repeat product option/duration below title');
+  assert.ok(checkoutHtml.includes('maxlength="14"'), 'checkout.html must cap phone input at + plus 13 digits');
+  assert.ok(checkoutHtml.includes('pattern="^\\+[1-9]\\d{7,12}$"'), 'checkout.html must enforce + and country code with 8-13 numeric digits');
+  assert.ok(checkoutHtml.includes('function sanitizePhoneInput('), 'checkout.html must strip formatting/non-digits on phone input');
   assert.ok(checkoutHtml.includes('payment.html?productId='), 'checkout.html must navigate to payment.html after Proceed to Payment');
 
   const paymentHtml = fs.readFileSync(path.resolve(__dirname, '../payment.html'), 'utf8');
