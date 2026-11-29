@@ -1075,6 +1075,208 @@ test('36. Catalog Stock Availability Badges: Beside product amounts with Availab
   assert.ok(css.includes('.catalog-price-col'), 'style.css must define .catalog-price-col');
 });
 
+test('37. Checkout Email Autocomplete & General Domain Email Validation', async () => {
+  const vm = require('vm');
+  const checkoutHtml = fs.readFileSync(path.resolve(__dirname, '../checkout.html'), 'utf8');
+  const css = fs.readFileSync(path.resolve(__dirname, '../style.css'), 'utf8');
+
+  assert.ok(checkoutHtml.includes('<form id="checkoutForm"'), 'checkout.html must wrap checkout fields in #checkoutForm');
+  assert.ok(checkoutHtml.includes('type="email"'), 'checkout.html email field must use type="email"');
+  assert.ok(checkoutHtml.includes('id="emailSuggestionsList"'), 'checkout.html must render email suggestions listbox');
+  assert.ok(checkoutHtml.includes('id="custEmailError"'), 'checkout.html must include inline email error container');
+  assert.ok(checkoutHtml.includes('<button type="submit" class="checkout-pay-btn" id="proceedPayBtn">'), 'Proceed button must be a submit button inside the form');
+  assert.ok(css.includes('.email-suggestions-dropdown'), 'style.css must style email suggestion dropdown');
+  assert.ok(css.includes('.email-suggestion-item.active'), 'style.css must style keyboard-active suggestion');
+
+  const patternMatch = checkoutHtml.match(/id="custEmail"[\s\S]*?pattern="([^"]+)"/);
+  assert.ok(patternMatch, '#custEmail must include an HTML pattern attribute');
+  const htmlRegex = new RegExp(`^(?:${patternMatch[1]})$`, 'v');
+
+  const scriptMatch = checkoutHtml.match(/<script>\r?\n([\s\S]*?)<\/script>\s*<\/body>/);
+  assert.ok(scriptMatch, 'checkout.html inline script must be present');
+
+  const makeEl = (id = '') => {
+    const listeners = {};
+    const attrs = {};
+    const classes = new Set();
+    const el = {
+      id,
+      value: '',
+      hidden: true,
+      disabled: false,
+      textContent: '',
+      type: '',
+      children: [],
+      dataset: {},
+      style: {},
+      classList: {
+        add: c => classes.add(c),
+        remove: c => classes.delete(c),
+        toggle: (c, force) => (force === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (force ? classes.add(c) : classes.delete(c))),
+        contains: c => classes.has(c)
+      },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: k => attrs[k],
+      removeAttribute: k => { delete attrs[k]; },
+      setCustomValidity: msg => { el.validationMessage = String(msg || ''); },
+      validationMessage: '',
+      focus: () => { doc.activeElement = el; },
+      scrollIntoView: () => {},
+      appendChild: child => { el.children.push(child); return child; },
+      querySelectorAll: sel => (sel === '.email-suggestion-item' ? el.children : []),
+      contains: target => target === el || el.children.includes(target),
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      dispatch: (evt, payload = {}) => {
+        const event = { target: el, key: '', preventDefault: () => { event.defaultPrevented = true; }, ...payload };
+        (listeners[evt] || []).forEach(fn => fn(event));
+        return event;
+      }
+    };
+    Object.defineProperty(el, 'innerHTML', {
+      get: () => '',
+      set: v => { if (v === '') el.children = []; }
+    });
+    return el;
+  };
+
+  const docListeners = {};
+  const custEmail = makeEl('custEmail');
+  const emailList = makeEl('emailSuggestionsList');
+  const emailErr = makeEl('custEmailError');
+  const emailWrap = makeEl('emailAutocompleteWrap');
+  emailWrap.contains = target => target === emailWrap || target === custEmail || emailList.children.includes(target);
+  const custName = makeEl('custName');
+  const custPhone = makeEl('custPhone');
+  const altContact = makeEl('altContactInput');
+  const specInput = makeEl('productSpecificInput');
+  const orderNotes = makeEl('orderNotes');
+  const outsideEl = makeEl('outside');
+  const byId = {
+    custEmail, emailSuggestionsList: emailList, custEmailError: emailErr, emailAutocompleteWrap: emailWrap,
+    custName, custPhone, altContactInput: altContact, productSpecificInput: specInput, orderNotes
+  };
+  let lastToast = '';
+  let navigatedUrl = '';
+  const doc = {
+    activeElement: custEmail,
+    getElementById: id => byId[id] || null,
+    querySelectorAll: () => [],
+    createElement: () => makeEl(),
+    addEventListener: (evt, fn) => { (docListeners[evt] = docListeners[evt] || []).push(fn); }
+  };
+
+  const ctx = {
+    window: {
+      location: { get href() { return navigatedUrl; }, set href(v) { navigatedUrl = v; } },
+      addEventListener: () => {}
+    },
+    document: doc,
+    localStorage: { setItem: () => {}, getItem: () => null },
+    sessionStorage: { setItem: () => {}, getItem: () => null },
+    showToast: msg => { lastToast = msg; },
+    getCurrency: () => 'USD',
+    navigator: { sendBeacon: () => {} }
+  };
+  vm.runInNewContext(scriptMatch[1], ctx);
+
+  // 1. Validate general email format (including .com.ng, .org, .net, .edu, .co.uk) & reject bad inputs
+  for (const validEmail of [
+    'john@gmail.com',
+    'ada@company.com.ng',
+    'help@charity.org',
+    'ops@network.net',
+    'dean@university.edu',
+    'alex@business.co.uk',
+    'first.last+tag@sub.example.io'
+  ]) {
+    assert.strictEqual(ctx.getEmailValidationError(validEmail), '', `Expected valid email: ${validEmail}`);
+    assert.ok(htmlRegex.test(validEmail), `HTML pattern must accept: ${validEmail}`);
+  }
+
+  for (const invalidEmail of [
+    '',
+    'john',
+    'john@',
+    'john@domain',
+    'john..doe@gmail.com',
+    'john@bad..com',
+    'john@-domain.com',
+    'a@b@gmail.com',
+    'john doe@gmail.com'
+  ]) {
+    assert.notStrictEqual(ctx.getEmailValidationError(invalidEmail), '', `Expected validation error for: ${invalidEmail}`);
+    if (invalidEmail) {
+      assert.strictEqual(htmlRegex.test(invalidEmail), false, `HTML pattern must reject: ${invalidEmail}`);
+    }
+  }
+
+  // 2. Autocomplete domain suggestions & prefix filtering
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john@')), [
+    'john@gmail.com', 'john@outlook.com', 'john@yahoo.com', 'john@hotmail.com', 'john@icloud.com'
+  ]);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('John.Doe@')), [
+    'John.Doe@gmail.com', 'John.Doe@outlook.com', 'John.Doe@yahoo.com', 'John.Doe@hotmail.com', 'John.Doe@icloud.com'
+  ]);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john@g')), ['john@gmail.com']);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john.doe@o')), ['john.doe@outlook.com']);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john@ya')), ['john@yahoo.com']);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john@h')), ['john@hotmail.com']);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john@i')), ['john@icloud.com']);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john')), []);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john@gmail.com')), []);
+  assert.deepStrictEqual(Array.from(ctx.getEmailSuggestions('john@company')), []);
+
+  // 3. DOM interactions: input -> ArrowUp/ArrowDown -> Enter selects preserved username, Escape & outside click close
+  ctx.initEmailAutocomplete();
+  custEmail.value = 'john@';
+  custEmail.dispatch('input');
+  assert.strictEqual(emailList.hidden, false);
+  assert.strictEqual(emailList.children.length, 5);
+  assert.strictEqual(custEmail.getAttribute('aria-expanded'), 'true');
+
+  custEmail.dispatch('keydown', { key: 'ArrowUp' });
+  assert.strictEqual(emailList.children[4].classList.contains('active'), true);
+  custEmail.dispatch('keydown', { key: 'ArrowDown' });
+  assert.strictEqual(emailList.children[0].classList.contains('active'), true);
+  custEmail.dispatch('keydown', { key: 'ArrowDown' });
+  const enterEvt = custEmail.dispatch('keydown', { key: 'Enter' });
+  assert.strictEqual(enterEvt.defaultPrevented, true);
+  assert.strictEqual(custEmail.value, 'john@outlook.com');
+  assert.strictEqual(emailList.hidden, true);
+
+  // Filter + Escape + outside click + click selection
+  custEmail.value = 'jane@y';
+  custEmail.dispatch('input');
+  assert.strictEqual(emailList.hidden, false);
+  assert.strictEqual(emailList.children.length, 1);
+  custEmail.dispatch('keydown', { key: 'Escape' });
+  assert.strictEqual(emailList.hidden, true);
+
+  custEmail.dispatch('focus');
+  assert.strictEqual(emailList.hidden, false);
+  (docListeners.click || []).forEach(fn => fn({ target: outsideEl }));
+  assert.strictEqual(emailList.hidden, true);
+
+  custEmail.dispatch('focus');
+  emailList.children[0].dispatch('click');
+  assert.strictEqual(custEmail.value, 'jane@yahoo.com');
+  assert.strictEqual(emailList.hidden, true);
+
+  // Form submit blocked on invalid email, succeeds on non-.com valid email
+  custName.value = 'Ada Lovelace';
+  custPhone.value = '+2348123456789';
+  custEmail.value = 'ada@invalid';
+  ctx.handleCheckoutFormSubmit({ preventDefault: () => {} });
+  assert.strictEqual(navigatedUrl, '');
+  assert.strictEqual(emailErr.hidden, false);
+  assert.ok(lastToast.length > 0);
+
+  custEmail.value = 'ada@company.com.ng';
+  ctx.handleCheckoutFormSubmit({ preventDefault: () => {} });
+  assert.strictEqual(emailErr.hidden, true);
+  assert.ok(navigatedUrl.startsWith('payment.html?'));
+});
+
 test.after(async () => {
   syncEngine.stopPeriodicSync();
   botDbBridge.close();

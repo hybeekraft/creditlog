@@ -34,6 +34,7 @@
         </button>
       </div>
 
+      <form id="checkoutForm" onsubmit="return handleCheckoutFormSubmit(event)">
       <div class="checkout-layout-grid">
 
         <!-- Customer & delivery details -->
@@ -52,13 +53,34 @@
               </div>
               <div class="form-group-item">
                 <label for="custPhone">Phone / WhatsApp Number *</label>
-                <input type="tel" id="custPhone" inputmode="tel" autocomplete="tel" maxlength="14" pattern="^\+[1-9]\d{7,12}$" placeholder="e.g. +2348123456789" required>
+                <input type="tel" id="custPhone" inputmode="tel" autocomplete="tel" maxlength="14" pattern="^\+[1-9]\d{7,12}$" title="Phone number must start with + and country code, 8-13 digits (e.g. +2348123456789)" placeholder="e.g. +2348123456789" required>
               </div>
             </div>
             <div class="form-group-item">
               <label for="custEmail">Email Address *</label>
-              <input type="email" id="custEmail" placeholder="e.g. alex@example.com" required>
-              <span class="form-help-hint">Your login credentials, profile PIN, and official receipt will be sent directly to this address.</span>
+              <div class="email-autocomplete-wrap" id="emailAutocompleteWrap">
+                <input
+                  type="email"
+                  id="custEmail"
+                  name="email"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  inputmode="email"
+                  maxlength="254"
+                  pattern="[^\s@.]+(?:\.[^\s@.]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}"
+                  title="Enter a valid email address (for example: alex@gmail.com, name@domain.com.ng, or user@company.co.uk)"
+                  placeholder="e.g. alex@example.com"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="emailSuggestionsList"
+                  aria-describedby="custEmailError custEmailHint"
+                  required
+                >
+                <div class="email-suggestions-dropdown" id="emailSuggestionsList" role="listbox" aria-label="Email domain suggestions" hidden></div>
+              </div>
+              <div class="form-field-error" id="custEmailError" role="alert" aria-live="polite" hidden></div>
+              <span class="form-help-hint" id="custEmailHint">Your login credentials, profile PIN, and official receipt will be sent directly to this address.</span>
             </div>
           </div>
 
@@ -170,7 +192,7 @@
             </div>
           </div>
 
-          <button type="button" class="checkout-pay-btn" id="proceedPayBtn" onclick="handleProceedToPayment()">
+          <button type="submit" class="checkout-pay-btn" id="proceedPayBtn">
             <span>Proceed to Payment</span>
             <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
               <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd"/>
@@ -179,6 +201,7 @@
         </aside>
 
       </div>
+      </form>
     </div>
   </main>
 
@@ -199,6 +222,206 @@
     const PENDING_CHECKOUT_KEY = 'creditlog_pending_checkout';
     const INTL_PHONE_REGEX = /^\+[1-9]\d{7,12}$/;
     const PHONE_FORMAT_ERROR = 'Phone number must start with + and country code, digits only (8-13 digits, e.g. +2348123456789).';
+    const EMAIL_SUGGESTION_DOMAINS = ['gmail.com', 'outlook.com', 'yahoo.com', 'hotmail.com', 'icloud.com'];
+    const EMAIL_FORMAT_REGEX = /^[^\s@]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+    let activeEmailSuggestionIdx = -1;
+
+    // Validate general email format without hardcoding any domain extension.
+    function getEmailValidationError(raw) {
+      const value = String(raw || '').trim();
+      if (!value) return 'Please enter your Email Address for instant delivery.';
+      if (/\s/.test(value)) return 'Email address cannot contain spaces.';
+      const atCount = (value.match(/@/g) || []).length;
+      if (atCount === 0) return 'Email address must include "@" (e.g. alex@gmail.com).';
+      if (atCount > 1) return 'Email address cannot contain more than one "@".';
+      const [localPart, domainPart] = value.split('@');
+      if (!localPart || localPart.startsWith('.') || localPart.endsWith('.') || localPart.includes('..')) {
+        return 'Enter a valid username before "@" in your email address.';
+      }
+      if (!domainPart || !domainPart.includes('.')) {
+        return 'Enter a valid domain and extension after "@" (e.g. .com, .com.ng, .org, .co.uk).';
+      }
+      if (!EMAIL_FORMAT_REGEX.test(value)) {
+        return 'Enter a valid email address format (e.g. alex@example.com or alex@domain.com.ng).';
+      }
+      return '';
+    }
+
+    function getEmailSuggestions(rawValue) {
+      const raw = String(rawValue || '');
+      if (!raw || /\s/.test(raw)) return [];
+      const atIdx = raw.indexOf('@');
+      if (atIdx <= 0 || atIdx !== raw.lastIndexOf('@')) return [];
+      const username = raw.slice(0, atIdx);
+      if (username.startsWith('.') || username.endsWith('.') || username.includes('..')) return [];
+      const domainQuery = raw.slice(atIdx + 1).toLowerCase();
+      if (EMAIL_SUGGESTION_DOMAINS.includes(domainQuery)) return [];
+      return EMAIL_SUGGESTION_DOMAINS
+        .filter(domain => domain.startsWith(domainQuery))
+        .map(domain => `${username}@${domain}`);
+    }
+
+    function updateEmailValidity(showUiError) {
+      const emailEl = document.getElementById('custEmail');
+      const errEl = document.getElementById('custEmailError');
+      if (!emailEl) return '';
+      const errorMsg = getEmailValidationError(emailEl.value);
+      emailEl.setCustomValidity(errorMsg);
+      if (errEl) {
+        const shouldShow = Boolean(errorMsg) && Boolean(showUiError);
+        errEl.textContent = shouldShow ? errorMsg : '';
+        errEl.hidden = !shouldShow;
+        emailEl.classList.toggle('is-invalid', shouldShow);
+        emailEl.setAttribute('aria-invalid', shouldShow ? 'true' : 'false');
+      }
+      return errorMsg;
+    }
+
+    function initEmailAutocomplete() {
+      const wrap = document.getElementById('emailAutocompleteWrap');
+      const input = document.getElementById('custEmail');
+      const list = document.getElementById('emailSuggestionsList');
+      if (!wrap || !input || !list) return;
+
+      let currentItems = [];
+
+      function closeDropdown() {
+        currentItems = [];
+        activeEmailSuggestionIdx = -1;
+        list.innerHTML = '';
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+      }
+
+      function highlightIndex(idx) {
+        activeEmailSuggestionIdx = idx;
+        const buttons = list.querySelectorAll('.email-suggestion-item');
+        buttons.forEach((btn, i) => {
+          const isActive = i === activeEmailSuggestionIdx;
+          btn.classList.toggle('active', isActive);
+          btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+        if (activeEmailSuggestionIdx >= 0 && buttons[activeEmailSuggestionIdx]) {
+          const activeBtn = buttons[activeEmailSuggestionIdx];
+          input.setAttribute('aria-activedescendant', activeBtn.id);
+          activeBtn.scrollIntoView({ block: 'nearest' });
+        } else {
+          input.removeAttribute('aria-activedescendant');
+        }
+      }
+
+      function applySuggestion(email) {
+        input.value = email;
+        updateEmailValidity(false);
+        input.focus();
+        closeDropdown();
+      }
+
+      function renderDropdown() {
+        const suggestions = getEmailSuggestions(input.value);
+        if (!suggestions.length) {
+          closeDropdown();
+          return;
+        }
+        currentItems = suggestions;
+        activeEmailSuggestionIdx = -1;
+        list.innerHTML = '';
+
+        suggestions.forEach((fullEmail, idx) => {
+          const atPos = fullEmail.indexOf('@');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = `emailOpt-${idx}`;
+          btn.className = 'email-suggestion-item';
+          btn.setAttribute('role', 'option');
+          btn.setAttribute('aria-selected', 'false');
+
+          const textWrap = document.createElement('span');
+          textWrap.className = 'email-suggestion-text';
+
+          const localSpan = document.createElement('span');
+          localSpan.className = 'email-suggestion-local';
+          localSpan.textContent = fullEmail.slice(0, atPos);
+
+          const domainSpan = document.createElement('span');
+          domainSpan.className = 'email-suggestion-domain';
+          domainSpan.textContent = fullEmail.slice(atPos);
+
+          textWrap.appendChild(localSpan);
+          textWrap.appendChild(domainSpan);
+
+          const hint = document.createElement('span');
+          hint.className = 'email-suggestion-hint';
+          hint.textContent = 'Select';
+
+          btn.appendChild(textWrap);
+          btn.appendChild(hint);
+
+          // Prevent input blur on pointer press so the click event selects reliably on desktop and mobile
+          btn.addEventListener('mousedown', (e) => e.preventDefault());
+          btn.addEventListener('click', () => applySuggestion(fullEmail));
+          list.appendChild(btn);
+        });
+
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+      }
+
+      input.addEventListener('focus', renderDropdown);
+
+      input.addEventListener('input', () => {
+        const hadVisibleError = Boolean(document.getElementById('custEmailError') && !document.getElementById('custEmailError').hidden);
+        updateEmailValidity(hadVisibleError);
+        renderDropdown();
+      });
+
+      input.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (!wrap.contains(document.activeElement)) {
+            closeDropdown();
+            if (input.value && input.value !== input.value.trim()) input.value = input.value.trim();
+            if (input.value) updateEmailValidity(true);
+          }
+        }, 120);
+      });
+
+      input.addEventListener('invalid', () => {
+        updateEmailValidity(true);
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (list.hidden || !currentItems.length) {
+          if (e.key === 'ArrowDown') {
+            renderDropdown();
+            if (currentItems.length) {
+              e.preventDefault();
+              highlightIndex(0);
+            }
+          }
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          highlightIndex((activeEmailSuggestionIdx + 1) % currentItems.length);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          highlightIndex(activeEmailSuggestionIdx <= 0 ? currentItems.length - 1 : activeEmailSuggestionIdx - 1);
+        } else if (e.key === 'Enter' && activeEmailSuggestionIdx >= 0) {
+          e.preventDefault();
+          applySuggestion(currentItems[activeEmailSuggestionIdx]);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeDropdown();
+        } else if (e.key === 'Tab') {
+          closeDropdown();
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target)) closeDropdown();
+      });
+    }
 
     // Strip spaces/non-digits on input or paste while preserving leading '+' and max 13 digits.
     function sanitizePhoneInput(raw) {
@@ -417,7 +640,10 @@
         const pending = pendingRaw ? JSON.parse(pendingRaw) : null;
         if (pending && String(pending.productId) === String(currentProductId)) {
           if (pending.customerName) document.getElementById('custName').value = pending.customerName;
-          if (pending.customerEmail) document.getElementById('custEmail').value = pending.customerEmail;
+          if (pending.customerEmail) {
+            document.getElementById('custEmail').value = pending.customerEmail;
+            updateEmailValidity(false);
+          }
           if (pending.customerPhone) document.getElementById('custPhone').value = sanitizePhoneInput(pending.customerPhone);
           if (pending.deliveryChannel) selectChannel(pending.deliveryChannel);
           if (pending.deliveryContact && pending.deliveryContact !== pending.customerPhone && pending.deliveryContact !== pending.customerEmail) {
@@ -438,13 +664,19 @@
         } else {
           const savedCust = JSON.parse(localStorage.getItem('creditlog_last_customer') || '{}');
           if (savedCust.name) document.getElementById('custName').value = savedCust.name;
-          if (savedCust.email) document.getElementById('custEmail').value = savedCust.email;
+          if (savedCust.email) {
+            document.getElementById('custEmail').value = savedCust.email;
+            updateEmailValidity(false);
+          }
           if (savedCust.phone) document.getElementById('custPhone').value = sanitizePhoneInput(savedCust.phone);
         }
       } catch (e) {
         const savedCust = JSON.parse(localStorage.getItem('creditlog_last_customer') || '{}');
         if (savedCust.name) document.getElementById('custName').value = savedCust.name;
-        if (savedCust.email) document.getElementById('custEmail').value = savedCust.email;
+        if (savedCust.email) {
+          document.getElementById('custEmail').value = savedCust.email;
+          updateEmailValidity(false);
+        }
         if (savedCust.phone) document.getElementById('custPhone').value = sanitizePhoneInput(savedCust.phone);
       }
 
@@ -542,10 +774,18 @@
       }
     }
 
+    function handleCheckoutFormSubmit(event) {
+      if (event) event.preventDefault();
+      handleProceedToPayment();
+      return false;
+    }
+
     // Save checkout details and move to Payment Gateway page
     function handleProceedToPayment() {
       const name = document.getElementById('custName').value.trim();
-      const email = document.getElementById('custEmail').value.trim();
+      const emailEl = document.getElementById('custEmail');
+      const email = emailEl.value.trim();
+      emailEl.value = email;
       const phoneEl = document.getElementById('custPhone');
       const phone = sanitizePhoneInput(phoneEl.value);
       phoneEl.value = phone;
@@ -563,9 +803,10 @@
         document.getElementById('custName').focus();
         return;
       }
-      if (!email || !email.includes('@')) {
-        showToast('Please enter a valid Email Address for instant delivery.');
-        document.getElementById('custEmail').focus();
+      const emailErr = updateEmailValidity(true);
+      if (emailErr) {
+        showToast(emailErr);
+        emailEl.focus();
         return;
       }
       if (!INTL_PHONE_REGEX.test(phone)) {
@@ -632,6 +873,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       bindPhoneSanitizer(document.getElementById('custPhone'), () => true);
       bindPhoneSanitizer(document.getElementById('altContactInput'), () => selectedDeliveryChannel === 'WhatsApp');
+      initEmailAutocomplete();
       initCheckout();
     });
 
