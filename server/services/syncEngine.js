@@ -450,6 +450,9 @@ class SyncEngine {
               existing.iconType = this.inferIconType(existing.brand);
             }
           }
+          if (shared && typeof shared.getProductCategory === 'function') {
+            existing.botCategory = shared.getProductCategory(existing);
+          }
 
           // Sync first variant if present
           if (existing.variants && existing.variants.length > 0) {
@@ -524,7 +527,10 @@ class SyncEngine {
 
         // 4. Sync to Telegram bot database
         if (botDbBridge.isAvailable()) {
-          botDbBridge.upsertSupplierProduct({
+          const botCategoryForUpsert = (shared && typeof shared.getProductCategory === 'function')
+            ? shared.getProductCategory({ ...sp, brand: this.normalizeBrand(sp.brand || this.inferBrand(sp.name), sp.name) })
+            : (sp.category || this.inferBrand(sp.name));
+          const botUpsert = botDbBridge.upsertSupplierProduct({
             supplierProductId: supplierId,
             name: sp.name,
             description: sp.description,
@@ -532,8 +538,12 @@ class SyncEngine {
             retailPriceUsd: retailUsd,
             stock: supplierStock,
             inStock: isSupplierInStock,
-            category: sp.category || this.inferBrand(sp.name)
+            category: botCategoryForUpsert
           });
+          if (botUpsert && botUpsert.botId) {
+            const targetProd = existing || localProducts[localProducts.length - 1];
+            if (targetProd) targetProd.botProductId = botUpsert.botId;
+          }
         }
       }
 
@@ -546,12 +556,27 @@ class SyncEngine {
             const botCostUsd = bp.supplier_price ? (bp.supplier_price / 100) : (botPriceUsd * 0.7);
             const parsed = parseProductDetails(bp.name, bp.description);
 
-            // Find match in local products
-            let match = localProducts.find(p => 
-              (p.botProductId && p.botProductId === bp.id) ||
-              (bp.supplier_product_id && String(p.resellerProductId).trim() === String(bp.supplier_product_id).trim()) ||
-              (p.name && p.name.trim().toLowerCase() === bp.name.trim().toLowerCase())
-            );
+            const bpSupplierId = bp.supplier_product_id ? String(bp.supplier_product_id).trim() : '';
+            const bpNameLower = (bp.name || '').trim().toLowerCase();
+            const bpBrand = this.normalizeBrand(this.inferBrand(bp.name), bp.name);
+
+            // Match by supplier ID first, then name; avoid stale botProductId collisions after DB resequencing
+            let match =
+              (bpSupplierId && localProducts.find(p =>
+                p.resellerProductId !== undefined && p.resellerProductId !== null &&
+                String(p.resellerProductId).trim() === bpSupplierId
+              )) ||
+              (bpNameLower && localProducts.find(p =>
+                (p.name || '').trim().toLowerCase() === bpNameLower
+              )) ||
+              localProducts.find(p => {
+                if (!p.botProductId || p.botProductId !== bp.id) return false;
+                if (bpSupplierId && p.resellerProductId !== undefined && p.resellerProductId !== null && String(p.resellerProductId).trim() !== bpSupplierId) {
+                  return false;
+                }
+                const localBrand = this.normalizeBrand(p.brand || this.inferBrand(p.name), p.name);
+                return !localBrand || !bpBrand || localBrand === bpBrand;
+              });
 
             if (match) {
               match.botProductId = bp.id;

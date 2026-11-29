@@ -1545,6 +1545,35 @@ test('38. International Phone Input: self-hosted intl-tel-input assets, multi-co
   assert.strictEqual(proxyBody.order.customerPhone, '+62812345678901');
 });
 
+test('39. SyncEngine Category & Brand Guard: stale botProductId collisions cannot misclassify VPN/Office/VideoAI/Design/Education products', async () => {
+  const productsFile = path.resolve(__dirname, '../data/products.json');
+  const products = JSON.parse(fs.readFileSync(productsFile, 'utf8'));
+  const expectedCategories = [
+    ['NordVPN 10 Devices 3M', 'VPN'],
+    ['AdGuard VPN 7D', 'VPN'],
+    ['Proton VPN Plus 1 Month', 'VPN'],
+    ['Hotspot Shield VPN 7D', 'VPN'],
+    ['O365 Ready Account Random 6-12M', 'Office'],
+    ['Airtable Team 12 Months', 'Office'],
+    ['KlingAI 750-1100 Credits 1M', 'Video AI'],
+    ['Figma EDU 12M', 'Design'],
+    ['KREA Basic', 'Design'],
+    ['Gamma Plus 1M', 'Design'],
+    ['Coursera Premium 12 Months', 'Education'],
+    ['Quizlet Plus 12M', 'Education'],
+    ['Wordwall Pro 1M', 'Education'],
+    ['Scribd Premium 1M', 'Education'],
+    ['MiniMax Redeem 131K', 'AI Tools'],
+    ['Perplexity Pro 1M', 'AI Tools'],
+    ['Pocket FM Premium 3M', 'Music']
+  ];
+  for (const [name, expectedCat] of expectedCategories) {
+    const item = products.find(p => p.name === name);
+    assert.ok(item, `Expected catalog product ${name}`);
+    assert.strictEqual(shared.getProductCategory(item), expectedCat, `${name} must resolve to ${expectedCat}`);
+  }
+});
+
 test.after(async () => {
   syncEngine.stopPeriodicSync();
   botDbBridge.close();

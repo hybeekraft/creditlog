@@ -1899,6 +1899,14 @@ function getProductCategory(prod) {
   if (brand === 'snapchat' || name.includes('snapchat') || icon === 'snapchat') return 'Social';
   if (brand === 'spotify' || brand === 'apple music' || name.includes('spotify') || name.includes('apple music') || name.includes('deezer') || name.includes('tidal')) return 'Music';
   if (brand === 'netflix' || name.includes('netflix') || name.includes('disney') || name.includes('prime video') || name.includes('apple tv') || name.includes('hulu') || name.includes('crunchyroll') || name.includes('paramount') || name.includes('peacock') || name.includes('youtube premium')) return 'Streaming';
+  if (brand === 'microsoft' || name.includes('o365') || name.includes('office 365') || name.includes('microsoft')) return 'Office';
+  if (brand === 'airtable' || name.includes('airtable')) return 'Office';
+  if (brand === 'klingai' || name.includes('kling') || name.includes('heygen') || name.includes('higgsfield') || name.includes('veo') || name.includes('pixverse') || name.includes('seedance')) return 'Video AI';
+  if (brand === 'nordvpn' || brand === 'proton vpn' || brand === 'expressvpn' || brand === 'hma vpn' || brand === 'adguard' || name.includes('nordvpn') || name.includes('proton vpn') || name.includes('protonvpn') || name.includes('expressvpn') || name.includes('hotspot shield') || name.includes('adguard vpn') || /\bvpn\b/.test(name)) return 'VPN';
+  if (brand === 'figma' || brand === 'krea' || brand === 'gamma' || brand === 'canva' || brand === 'freepik' || brand === 'framer' || brand === 'openart' || name.includes('figma') || name.includes('krea') || name.includes('gamma') || name.includes('canva')) return 'Design';
+  if (brand === 'coursera' || brand === 'quizlet' || brand === 'wordwall' || brand === 'scribd' || brand === 'grammarly' || name.includes('coursera') || name.includes('quizlet') || name.includes('wordwall') || name.includes('scribd') || name.includes('grammarly')) return 'Education';
+  if (brand === 'pocket fm' || name.includes('pocket fm') || name.includes('brain.fm')) return 'Music';
+  if (brand === 'perplexity' || name.includes('perplexity')) return 'AI Tools';
 
   // Use existing category if valid
   if (prod.botCategory && OFFICIAL_CATEGORIES.includes(prod.botCategory)) {
@@ -1929,7 +1937,7 @@ function getProductCategory(prod) {
   const musicKeywords = ['spotify', 'apple music', 'tidal', 'deezer', 'youtube music', 'amazon music', 'soundcloud'];
   if (musicKeywords.some(k => raw.includes(k))) return 'Music';
 
-  const streamKeywords = ['netflix', 'disney', 'hbo', 'max', 'prime video', 'amazon prime', 'apple tv', 'hulu', 'peacock', 'paramount', 'crunchyroll', 'streaming', 'youtube premium'];
+  const streamKeywords = ['netflix', 'disney', 'hbo', 'hbo max', 'prime video', 'amazon prime', 'apple tv', 'hulu', 'peacock', 'paramount', 'crunchyroll', 'streaming', 'youtube premium'];
   if (streamKeywords.some(k => raw.includes(k))) return 'Streaming';
 
   const gameKeywords = ['playstation', 'psn', 'nintendo', 'steam', 'game pass', 'roblox', 'gaming', 'epic games', 'ubisoft', 'ea play'];
