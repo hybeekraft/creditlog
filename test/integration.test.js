@@ -980,37 +980,88 @@ test('31. AdGuard Brand & Icon Consolidation: All AdGuard products strictly have
   assert.ok(fs.existsSync(iconFilePath), 'assets/icons/AdGuard.svg must exist on disk');
 });
 
-test('32. Available Only Button: Replaces grid/list toggle and filters products to available stock only', async () => {
+test('32. Available Only Button: Toggles between Available Only and Show All and filters products to available stock only', async () => {
+  const vm = require('node:vm');
   const shopHtml = fs.readFileSync(path.resolve(__dirname, '../shop.html'), 'utf8');
   assert.ok(shopHtml.includes('id="availableOnlyBtn"'), 'shop.html must contain availableOnlyBtn');
-  assert.ok(shopHtml.includes('Available Only'), 'shop.html must have Available Only button text');
+  assert.ok(shopHtml.includes('Available Only'), 'shop.html must have Available Only initial button text');
+  assert.ok(shopHtml.includes('Show All'), 'shop.html must toggle to Show All when active');
   assert.ok(!shopHtml.includes('id="viewModeToggle"'), 'shop.html must not contain viewModeToggle');
   assert.ok(!shopHtml.includes('id="viewModeGrid"'), 'shop.html must not contain viewModeGrid');
 
   const css = fs.readFileSync(path.resolve(__dirname, '../style.css'), 'utf8');
   assert.ok(css.includes('.available-only-btn'), 'style.css must define .available-only-btn');
 
-  // Verify availability filter behavior
+  const scriptMatch = shopHtml.match(/<script>\s*([\s\S]*?)<\/script>\s*<\/body>/i);
+  assert.ok(scriptMatch, 'shop.html inline script must exist');
+
   const mockCatalog = [
-    { id: 'prod_1', name: 'Product In Stock', inStock: true, availableStock: 5 },
-    { id: 'prod_2', name: 'Product Out Of Stock', inStock: false, availableStock: 0 },
-    { id: 'prod_3', name: 'Product Zero Stock', inStock: true, availableStock: 0 },
-    { id: 'prod_4', name: 'Product Unlimited Stock', inStock: true }
+    { id: 'prod_1', name: 'Product In Stock', brand: 'ChatGPT', category: 'ai', inStock: true, availableStock: 5 },
+    { id: 'prod_2', name: 'Product Out Of Stock', brand: 'ChatGPT', category: 'ai', inStock: false, availableStock: 0 },
+    { id: 'prod_3', name: 'Product Zero Stock', brand: 'ChatGPT', category: 'ai', inStock: true, availableStock: 0 },
+    { id: 'prod_4', name: 'Product Unlimited Stock', brand: 'ChatGPT', category: 'ai', inStock: true }
   ];
 
-  const filterAvailability = (items, onlyAvailable) => {
-    return items.filter(prod => {
-      if (!onlyAvailable) return true;
-      return prod.inStock !== false && (prod.availableStock === undefined || prod.availableStock > 0);
-    });
+  const classes = new Set();
+  const attrs = { 'aria-pressed': 'false' };
+  const labelEl = { textContent: 'Available Only' };
+  const availBtn = {
+    title: 'Show only available SKUs in this category',
+    classList: {
+      toggle: (c, f) => (f === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (f ? classes.add(c) : classes.delete(c))),
+      remove: c => classes.delete(c),
+      contains: c => classes.has(c)
+    },
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    querySelector: sel => (sel === '.available-label' ? labelEl : null)
   };
+  const directoryGrid = { innerHTML: '', children: [], appendChild: c => directoryGrid.children.push(c) };
+  const catCount = { textContent: '' };
+  const byId = { availableOnlyBtn: availBtn, directoryGrid, activeCatCount: catCount };
 
-  const allItems = filterAvailability(mockCatalog, false);
-  assert.equal(allItems.length, 4, 'All items returned when available only is false');
+  const ctx = {
+    URL,
+    CATALOG_PRODUCTS: mockCatalog,
+    getAllCatalogProducts: () => mockCatalog,
+    getCurrency: () => 'USD',
+    formatPrice: v => `$${Number(v || 0).toFixed(2)}`,
+    formatDualPrice: v => `$${Number(v || 0).toFixed(2)}`,
+    renderBrandIcon: () => '<svg></svg>',
+    getProductCategory: p => (p.category || 'AI Tools'),
+    window: { addEventListener: () => {}, history: { pushState: () => {} }, location: { href: 'http://localhost/shop.html' } },
+    document: {
+      readyState: 'loading',
+      activeElement: { tagName: 'BODY' },
+      getElementById: id => byId[id] || null,
+      createElement: () => ({ className: '', innerHTML: '' }),
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    }
+  };
+  vm.runInNewContext(scriptMatch[1], ctx);
 
-  const availableItems = filterAvailability(mockCatalog, true);
-  assert.equal(availableItems.length, 2, 'Only available items returned when available only is true');
+  assert.equal(ctx.getFilteredProducts().length, 4, 'All 4 items shown initially');
+  assert.equal(labelEl.textContent, 'Available Only');
+
+  ctx.toggleAvailableOnly();
+  assert.equal(labelEl.textContent, 'Show All');
+  assert.equal(attrs['aria-pressed'], 'true');
+  assert.equal(availBtn.classList.contains('active'), true);
+  const availableItems = ctx.getFilteredProducts();
+  assert.equal(availableItems.length, 2, 'Only available items returned when toggled to Show All state');
   assert.deepEqual(availableItems.map(p => p.id), ['prod_1', 'prod_4']);
+
+  ctx.toggleAvailableOnly();
+  assert.equal(labelEl.textContent, 'Available Only');
+  assert.equal(attrs['aria-pressed'], 'false');
+  assert.equal(availBtn.classList.contains('active'), false);
+  assert.equal(ctx.getFilteredProducts().length, 4, 'All 4 items returned after toggling back');
+
+  ctx.toggleAvailableOnly();
+  assert.equal(labelEl.textContent, 'Show All');
+  ctx.clearSearchAndReset();
+  assert.equal(labelEl.textContent, 'Available Only');
+  assert.equal(attrs['aria-pressed'], 'false');
 });
 
 test('33. Sticky Footer Layout: Footer remains pinned to viewport bottom without floating gaps', async () => {

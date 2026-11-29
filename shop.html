@@ -420,14 +420,21 @@
       return b;
     }
 
+    // Sync button appearance and label with current availability filter state
+    function syncAvailableOnlyButton() {
+      const btn = document.getElementById('availableOnlyBtn');
+      if (!btn) return;
+      btn.classList.toggle('active', isAvailableOnly);
+      btn.setAttribute('aria-pressed', String(isAvailableOnly));
+      btn.title = isAvailableOnly ? 'Show all SKUs in this category' : 'Show only available SKUs in this category';
+      const label = btn.querySelector('.available-label');
+      if (label) label.textContent = isAvailableOnly ? 'Show All' : 'Available Only';
+    }
+
     // Toggle available only filter
     function toggleAvailableOnly() {
       isAvailableOnly = !isAvailableOnly;
-      const btn = document.getElementById('availableOnlyBtn');
-      if (btn) {
-        btn.classList.toggle('active', isAvailableOnly);
-        btn.setAttribute('aria-pressed', String(isAvailableOnly));
-      }
+      syncAvailableOnlyButton();
       currentPage = 1;
       renderCatalog();
     }
@@ -915,11 +922,7 @@
       currentPage = 1;
       const input = document.getElementById('catalogSearchInput');
       if (input) input.value = '';
-      const availBtn = document.getElementById('availableOnlyBtn');
-      if (availBtn) {
-        availBtn.classList.remove('active');
-        availBtn.setAttribute('aria-pressed', 'false');
-      }
+      syncAvailableOnlyButton();
       const brandLabel = document.getElementById('brandDropdownLabel');
       if (brandLabel) brandLabel.textContent = 'All Category';
       const brandPrefix = document.getElementById('brandDropdownPrefix');
@@ -1233,11 +1236,7 @@
       currentBrand = 'all';
       currentSearch = '';
       isAvailableOnly = false;
-      const availBtn = document.getElementById('availableOnlyBtn');
-      if (availBtn) {
-        availBtn.classList.remove('active');
-        availBtn.setAttribute('aria-pressed', 'false');
-      }
+      syncAvailableOnlyButton();
       const searchInput = document.getElementById('catalogSearchInput');
       if (searchInput) searchInput.value = '';
       const catSearchInput = document.getElementById('categorySearchInput');
