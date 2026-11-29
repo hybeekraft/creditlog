@@ -8582,7 +8582,7 @@ body {
   margin-bottom: 6px;
 }
 
-.form-group-item input,
+.form-group-item input:not(.iti__search-input),
 .form-group-item textarea,
 .form-group-item select {
   width: 100%;
@@ -8597,7 +8597,7 @@ body {
   font-family: inherit;
 }
 
-.form-group-item input:focus,
+.form-group-item input:not(.iti__search-input):focus,
 .form-group-item textarea:focus,
 .form-group-item select:focus {
   border-color: #D04515;
@@ -8629,6 +8629,55 @@ body {
   font-weight: 600;
   color: #B91C1C;
   line-height: 1.4;
+}
+
+.form-field-status {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #15803D;
+  line-height: 1.4;
+}
+
+:root {
+  --iti-border-color: rgba(25, 13, 8, 0.14);
+  --iti-hover-color: rgba(208, 69, 21, 0.08);
+  --iti-country-selector-bg: #FFFFFF;
+  --iti-icon-color: #705E51;
+}
+
+.phone-input-wrap .iti,
+#altContactWrap .iti {
+  width: 100%;
+  display: block;
+}
+
+.form-group-item .iti__country-container {
+  z-index: 2;
+}
+
+.form-group-item .iti__selected-country-primary {
+  border-radius: 10px 0 0 10px;
+  padding-right: 8px;
+}
+
+.form-group-item .iti__selected-dial-code {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #190D08;
+}
+
+.iti__country-selector {
+  z-index: 50 !important;
+  border-radius: 12px !important;
+  border-color: rgba(25, 13, 8, 0.14) !important;
+  box-shadow: 0 14px 30px rgba(25, 13, 8, 0.14) !important;
+}
+
+.iti__search-input {
+  font-family: inherit;
+  font-size: 13.5px;
+  color: #190D08;
 }
 
 .email-suggestions-dropdown {

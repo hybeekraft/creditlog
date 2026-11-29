@@ -1045,9 +1045,12 @@ test('35. Dedicated Payment Page Flow: checkout.html transitions to payment.html
   assert.ok(!checkoutHtml.includes('3. Payment Gateway'), 'checkout.html must not embed Section 3 payment gateway selection');
   assert.ok(!checkoutHtml.includes('id="paymentGatewayModal"'), 'checkout.html must not embed gateway modal');
   assert.ok(!checkoutHtml.includes('summaryProdOption'), 'checkout.html must not repeat product option/duration below title');
-  assert.ok(checkoutHtml.includes('maxlength="14"'), 'checkout.html must cap phone input at + plus 13 digits');
-  assert.ok(checkoutHtml.includes('pattern="^\\+[1-9]\\d{7,12}$"'), 'checkout.html must enforce + and country code with 8-13 numeric digits');
-  assert.ok(checkoutHtml.includes('function sanitizePhoneInput('), 'checkout.html must strip formatting/non-digits on phone input');
+  assert.ok(!checkoutHtml.includes('maxlength="14"'), 'checkout.html must not hardcode a universal max phone digit cap');
+  assert.ok(!checkoutHtml.includes('pattern="^\\+[1-9]\\d{7,12}$"'), 'checkout.html must not use a single universal phone regex');
+  assert.ok(checkoutHtml.includes('/assets/vendor/intl-tel-input/css/intlTelInput.min.css'), 'checkout.html must load self-hosted intl-tel-input CSS');
+  assert.ok(checkoutHtml.includes('/assets/vendor/intl-tel-input/js/intlTelInputWithUtils.min.js'), 'checkout.html must load self-hosted intl-tel-input bundle with utils');
+  assert.ok(checkoutHtml.includes('function evaluateIntlPhoneState('), 'checkout.html must evaluate per-country phone state cleanly');
+  assert.ok(checkoutHtml.includes('function createIntlPhoneController('), 'checkout.html must bind international phone input controllers');
   assert.ok(checkoutHtml.includes('payment.html?productId='), 'checkout.html must navigate to payment.html after Proceed to Payment');
 
   const paymentHtml = fs.readFileSync(path.resolve(__dirname, '../payment.html'), 'utf8');
@@ -1275,6 +1278,271 @@ test('37. Checkout Email Autocomplete & General Domain Email Validation', async 
   ctx.handleCheckoutFormSubmit({ preventDefault: () => {} });
   assert.strictEqual(emailErr.hidden, true);
   assert.ok(navigatedUrl.startsWith('payment.html?'));
+});
+
+test('38. International Phone Input: self-hosted intl-tel-input assets, multi-country rules, possible-vs-valid & E.164 backend validation', async () => {
+  const vm = require('node:vm');
+  const { parsePhoneNumberFromString } = require('libphonenumber-js/max');
+  const vendorRoot = path.resolve(__dirname, '../assets/vendor/intl-tel-input');
+  for (const rel of ['css/intlTelInput.min.css', 'js/intlTelInputWithUtils.min.js', 'img/flags.png', 'img/flags.webp', 'img/flags@2x.png', 'img/flags@2x.webp']) {
+    assert.ok(fs.existsSync(path.join(vendorRoot, rel)), `Self-hosted asset missing: ${rel}`);
+  }
+
+  // Verify local server serves vendored CSS, JS bundle, and WebP flags
+  const cssRes = await fetch(`${baseUrl}/assets/vendor/intl-tel-input/css/intlTelInput.min.css`);
+  assert.strictEqual(cssRes.status, 200);
+  assert.ok((cssRes.headers.get('content-type') || '').includes('text/css'));
+  const jsRes = await fetch(`${baseUrl}/assets/vendor/intl-tel-input/js/intlTelInputWithUtils.min.js`);
+  assert.strictEqual(jsRes.status, 200);
+  const webpRes = await fetch(`${baseUrl}/assets/vendor/intl-tel-input/img/flags.webp`);
+  assert.strictEqual(webpRes.status, 200);
+  assert.ok((webpRes.headers.get('content-type') || '').includes('image/webp'));
+
+  // Verify checkout.html and style.css wiring
+  const checkoutHtml = fs.readFileSync(path.resolve(__dirname, '../checkout.html'), 'utf8');
+  const styleCss = fs.readFileSync(path.resolve(__dirname, '../style.css'), 'utf8');
+  assert.ok(checkoutHtml.includes("initialCountry: 'ng'"), 'Default phone country must be Nigeria (+234)');
+  assert.ok(checkoutHtml.includes('countrySearch: true'), 'Phone selector must enable country search');
+  assert.ok(checkoutHtml.includes('separateDialCode: true'), 'Phone selector must display separate dial code beside input');
+  assert.ok(checkoutHtml.includes('formatAsYouType: true'), 'Phone input must format numbers as users type');
+  assert.ok(styleCss.includes('input:not(.iti__search-input)'), 'style.css must preserve intl-tel-input search input padding');
+  assert.ok(styleCss.includes('.iti__country-selector'), 'style.css must style country selector dropdown cleanly');
+
+  // Verify libphonenumber-js multi-country E.164 rules including >13 digit formats and possible-vs-valid
+  for (const validIntl of ['+2348012345678', '+447712345678', '+14155552671', '+4915123456789', '+62812345678901', '+5511998765432', '+6581234567']) {
+    const parsed = parsePhoneNumberFromString(validIntl);
+    assert.ok(parsed && parsed.isValid(), `Expected valid E.164 number: ${validIntl}`);
+  }
+  const possibleOnlyNg = parsePhoneNumberFromString('+2341000000000');
+  assert.strictEqual(possibleOnlyNg.isPossible(), true);
+  assert.strictEqual(possibleOnlyNg.isValid(), false);
+
+  // Verify checkout.html controller, possible-vs-valid messaging, WhatsApp channel lifecycle & E.164 submission
+  const scriptMatch = checkoutHtml.match(/<script>\s*([\s\S]*?)<\/script>\s*<\/body>/i);
+  assert.ok(scriptMatch, 'checkout.html inline script must exist');
+
+  const makeEl = (id = '') => {
+    const listeners = {};
+    const classes = new Set();
+    const attrs = {};
+    const el = {
+      id,
+      value: '',
+      type: '',
+      inputMode: '',
+      placeholder: '',
+      hidden: true,
+      disabled: false,
+      textContent: '',
+      validationMessage: '',
+      children: [],
+      style: {},
+      classList: {
+        add: c => classes.add(c),
+        remove: c => classes.delete(c),
+        toggle: (c, force) => (force === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (force ? classes.add(c) : classes.delete(c))),
+        contains: c => classes.has(c)
+      },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: k => attrs[k],
+      removeAttribute: k => { delete attrs[k]; },
+      setCustomValidity: msg => { el.validationMessage = String(msg || ''); },
+      focus: () => { doc.activeElement = el; },
+      closest: () => null,
+      contains: target => target === el,
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      dispatch: (evt, payload = {}) => {
+        const event = { target: el, key: '', preventDefault: () => { event.defaultPrevented = true; }, ...payload };
+        (listeners[evt] || []).forEach(fn => fn(event));
+        return event;
+      }
+    };
+    return el;
+  };
+
+  const docListeners = {};
+  const byId = {
+    custName: makeEl('custName'),
+    custEmail: makeEl('custEmail'),
+    emailSuggestionsList: makeEl('emailSuggestionsList'),
+    custEmailError: makeEl('custEmailError'),
+    emailAutocompleteWrap: makeEl('emailAutocompleteWrap'),
+    custPhone: makeEl('custPhone'),
+    custPhoneError: makeEl('custPhoneError'),
+    custPhoneStatus: makeEl('custPhoneStatus'),
+    altContactInput: makeEl('altContactInput'),
+    altContactError: makeEl('altContactError'),
+    altContactStatus: makeEl('altContactStatus'),
+    altContactWrap: makeEl('altContactWrap'),
+    altContactLabel: makeEl('altContactLabel'),
+    summaryProdTitle: makeEl('summaryProdTitle'),
+    productSpecificInput: makeEl('productSpecificInput'),
+    orderNotes: makeEl('orderNotes')
+  };
+  let savedCustomer = null;
+  let savedPending = null;
+  let navigatedUrl = '';
+  let lastToast = '';
+  const itiInstances = [];
+
+  const mockIntlTelInput = (inputEl, opts) => {
+    assert.strictEqual(opts.initialCountry, 'ng');
+    assert.strictEqual(opts.countrySearch, true);
+    assert.strictEqual(opts.separateDialCode, true);
+    let country = { iso2: 'ng', dialCode: '234', name: 'Nigeria' };
+    let destroyed = false;
+    const inst = {
+      setCountry: next => {
+        country = next;
+        inputEl.dispatch('countrychange');
+      },
+      setNumber: val => {
+        const parsed = parsePhoneNumberFromString(String(val || '').trim(), (country.iso2 || 'NG').toUpperCase());
+        if (parsed && parsed.country) {
+          country = { iso2: parsed.country.toLowerCase(), dialCode: String(parsed.countryCallingCode), name: parsed.country };
+        }
+        inputEl.value = parsed ? parsed.formatNational() : String(val || '').trim();
+      },
+      getSelectedCountry: () => country,
+      getNumber: () => {
+        const clean = String(inputEl.value || '').trim();
+        if (!clean) return '';
+        const parsed = parsePhoneNumberFromString(clean, (country.iso2 || 'NG').toUpperCase());
+        return parsed ? parsed.number : clean;
+      },
+      isValidNumber: () => {
+        const clean = String(inputEl.value || '').trim();
+        const parsed = parsePhoneNumberFromString(clean, (country.iso2 || 'NG').toUpperCase());
+        return Boolean(parsed && parsed.isPossible());
+      },
+      isValidNumberPrecise: () => {
+        const clean = String(inputEl.value || '').trim();
+        const parsed = parsePhoneNumberFromString(clean, (country.iso2 || 'NG').toUpperCase());
+        return Boolean(parsed && parsed.isValid());
+      },
+      getValidationError: () => {
+        const clean = String(inputEl.value || '').replace(/\D/g, '');
+        if (!clean) return 'TOO_SHORT';
+        if (clean.length < 7) return 'TOO_SHORT';
+        if (clean.length > 14) return 'TOO_LONG';
+        return 'INVALID_LENGTH';
+      },
+      destroy: () => { destroyed = true; },
+      get isDestroyed() { return destroyed; }
+    };
+    itiInstances.push({ inputEl, inst });
+    return inst;
+  };
+  mockIntlTelInput.NUMBER_FORMAT = { E164: 0 };
+
+  const doc = {
+    activeElement: null,
+    getElementById: id => byId[id] || null,
+    querySelectorAll: () => [],
+    createElement: () => makeEl(),
+    addEventListener: (evt, fn) => { (docListeners[evt] = docListeners[evt] || []).push(fn); }
+  };
+
+  const ctx = {
+    URLSearchParams,
+    PRODUCTS: [],
+    fetch: async () => ({ ok: false }),
+    window: {
+      intlTelInput: mockIntlTelInput,
+      location: { search: '', get href() { return navigatedUrl; }, set href(v) { navigatedUrl = v; } },
+      addEventListener: () => {}
+    },
+    document: doc,
+    localStorage: {
+      setItem: (k, v) => { if (k === 'creditlog_last_customer') savedCustomer = JSON.parse(v); },
+      getItem: () => null
+    },
+    sessionStorage: {
+      setItem: (k, v) => { savedPending = JSON.parse(v); },
+      getItem: () => null
+    },
+    showToast: msg => { lastToast = msg; },
+    getCurrency: () => 'USD',
+    navigator: { sendBeacon: () => {} }
+  };
+  vm.runInNewContext(scriptMatch[1], ctx);
+
+  // State evaluation checks (required empty, optional empty, possible-not-valid, too short/long)
+  assert.strictEqual(ctx.evaluateIntlPhoneState({ raw: '', required: true, label: 'Phone / WhatsApp Number' }).valid, false);
+  assert.strictEqual(ctx.evaluateIntlPhoneState({ raw: '', required: false, label: 'WhatsApp Number' }).valid, true);
+  const possState = ctx.evaluateIntlPhoneState({
+    raw: '100 000 0000', isPossible: true, isValid: false, validationError: 'INVALID_LENGTH',
+    country: { name: 'Nigeria', dialCode: '234' }, e164: '+2341000000000', required: true
+  });
+  assert.strictEqual(possState.valid, false);
+  assert.strictEqual(possState.possible, true);
+  assert.ok(possState.error.includes('possible number length'));
+  assert.ok(ctx.evaluateIntlPhoneState({ raw: '801', isPossible: false, isValid: false, validationError: 'TOO_SHORT', country: { name: 'Nigeria', dialCode: '234' }, e164: '', required: true }).error.includes('too short'));
+  assert.ok(ctx.evaluateIntlPhoneState({ raw: '8012345678901234', isPossible: false, isValid: false, validationError: 'TOO_LONG', country: { name: 'Nigeria', dialCode: '234' }, e164: '', required: true }).error.includes('too long'));
+
+  // Trigger DOMContentLoaded to mount custPhoneController
+  (docListeners.DOMContentLoaded || []).forEach(fn => fn());
+  assert.strictEqual(itiInstances.length, 1);
+
+  // Switch to UK (+44), enter possible-but-unallocated drama number -> blocks submit with clear error
+  byId.custName.value = 'Grace Hopper';
+  byId.custEmail.value = 'grace@company.co.uk';
+  const mainPhoneEntry = itiInstances[0].inst;
+  mainPhoneEntry.setCountry({ iso2: 'gb', dialCode: '44', name: 'United Kingdom' });
+  byId.custPhone.value = '07700 900077';
+  ctx.handleCheckoutFormSubmit({ preventDefault: () => {} });
+  assert.strictEqual(navigatedUrl, '');
+  assert.strictEqual(byId.custPhoneError.hidden, false);
+  assert.strictEqual(byId.custPhone.getAttribute('aria-invalid'), 'true');
+  assert.ok(lastToast.includes('possible number length'));
+
+  // Enter valid UK mobile -> clears error, shows valid status, submits clean E.164
+  byId.custPhone.value = '07712 345678';
+  byId.custPhone.dispatch('input');
+  assert.strictEqual(byId.custPhoneError.hidden, true);
+  assert.strictEqual(byId.custPhoneStatus.hidden, false);
+  assert.ok(byId.custPhoneStatus.textContent.includes('+447712345678'));
+
+  // Toggle WhatsApp -> attaches altPhoneController; invalid WhatsApp contact blocks submission; Email destroys controller
+  ctx.selectChannel('WhatsApp');
+  assert.strictEqual(itiInstances.length, 2);
+  byId.altContactInput.value = '1234';
+  ctx.handleCheckoutFormSubmit({ preventDefault: () => {} });
+  assert.strictEqual(navigatedUrl, '');
+  assert.strictEqual(byId.altContactError.hidden, false);
+
+  byId.altContactInput.value = '+1 415 555 2671';
+  ctx.handleCheckoutFormSubmit({ preventDefault: () => {} });
+  assert.ok(navigatedUrl.startsWith('payment.html?'));
+  assert.strictEqual(savedCustomer.phone, '+447712345678');
+  assert.strictEqual(savedPending.customerPhone, '+447712345678');
+  assert.strictEqual(savedPending.deliveryContact, '+14155552671');
+
+  ctx.selectChannel('Email');
+  assert.strictEqual(itiInstances[1].inst.isDestroyed, true);
+
+  // Server POST /api/orders/create validation across countries and invalid inputs
+  // Verify POST /api/orders/create proxy forwards E.164 phone and WhatsApp contact to shared backend
+  const products = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/products.json'), 'utf8'));
+  const prod = products[0];
+  const proxyRes = await fetch(`${baseUrl}/api/orders/create`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      productId: prod.id,
+      duration: prod.duration || '1 Month',
+      quantity: 1,
+      customerName: 'Intl Checker',
+      customerEmail: 'intl@example.org',
+      customerPhone: '+62812345678901',
+      deliveryChannel: 'WhatsApp',
+      deliveryContact: '+447712345678',
+      gateway: 'Bank'
+    })
+  });
+  assert.strictEqual(proxyRes.status, 201);
+  const proxyBody = await proxyRes.json();
+  assert.strictEqual(proxyBody.order.customerPhone, '+62812345678901');
 });
 
 test.after(async () => {

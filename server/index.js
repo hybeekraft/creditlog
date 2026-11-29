@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { parsePhoneNumberFromString, validatePhoneNumberLength } = require('libphonenumber-js/max');
 const resellerService = require('./services/resellerService');
 const botDbBridge = require('./services/botDbBridge');
 const syncEngine = require('./services/syncEngine');
@@ -1862,11 +1863,32 @@ const server = http.createServer(async (req, res) => {
       reservationToken
     } = body;
 
+    const validateInternationalPhone = (rawValue, fieldLabel = 'Phone number') => {
+      const raw = String(rawValue || '').trim();
+      if (!raw) return { e164: '', error: `${fieldLabel} is required.` };
+      if (/[A-Za-z]/.test(raw)) return { e164: '', error: `${fieldLabel} must contain digits only.` };
+      if (!raw.startsWith('+')) {
+        return { e164: '', error: `${fieldLabel} must include '+' and international country code.` };
+      }
+      const parsed = parsePhoneNumberFromString(raw);
+      const lengthIssue = validatePhoneNumberLength(raw);
+      if (!parsed || !parsed.isPossible()) {
+        const reasonMap = {
+          TOO_SHORT: `${fieldLabel} is too short for the selected country.`,
+          TOO_LONG: `${fieldLabel} is too long for the selected country.`,
+          INVALID_COUNTRY: `${fieldLabel} has an invalid country code.`,
+          INVALID_LENGTH: `${fieldLabel} length is invalid for the selected country.`
+        };
+        return { e164: '', error: reasonMap[lengthIssue] || `${fieldLabel} is not a valid international phone number.` };
+      }
+      if (!parsed.isValid()) {
+        return { e164: '', error: `${fieldLabel} has a possible length but is not a valid phone number.` };
+      }
+      return { e164: parsed.number, error: '' };
+    };
+
     const finalName = customerName || body.name;
     const finalEmail = customerEmail || body.email;
-    const normalizePhone = val => String(val || '').trim().replace(/[\s-]+/g, '');
-    const intlPhoneRe = /^\+[1-9]\d{7,12}$/;
-    const finalPhone = normalizePhone(customerPhone || body.phone || '');
     const channelName = String(deliveryChannel || 'Email').trim() || 'Email';
     let finalDeliveryContact = String(deliveryContact || '').trim();
 
@@ -1876,20 +1898,23 @@ const server = http.createServer(async (req, res) => {
         message: 'Missing required customer fields: Full Name and Email Address are required.' 
       });
     }
-    if (!intlPhoneRe.test(finalPhone)) {
+    const phoneCheck = validateInternationalPhone(customerPhone || body.phone || '', 'Phone number');
+    if (phoneCheck.error) {
       return sendJSON(res, 422, {
         success: false,
-        message: 'Phone number must start with + and country code (8-13 numeric digits, e.g. +2348123456789).'
+        message: phoneCheck.error
       });
     }
+    const finalPhone = phoneCheck.e164;
     if (channelName.toLowerCase() === 'whatsapp' && finalDeliveryContact) {
-      finalDeliveryContact = normalizePhone(finalDeliveryContact);
-      if (!intlPhoneRe.test(finalDeliveryContact)) {
+      const waCheck = validateInternationalPhone(finalDeliveryContact, 'WhatsApp number');
+      if (waCheck.error) {
         return sendJSON(res, 422, {
           success: false,
-          message: 'WhatsApp number must start with + and country code (8-13 numeric digits, e.g. +2348123456789).'
+          message: waCheck.error
         });
       }
+      finalDeliveryContact = waCheck.e164;
     }
 
     const products = getAllProducts();

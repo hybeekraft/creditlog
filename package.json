@@ -16,6 +16,8 @@
   "author": "CreditLog",
   "license": "ISC",
   "dependencies": {
+    "intl-tel-input": "^29.5.12",
+    "libphonenumber-js": "^1.13.17",
     "simple-icons": "^16.32.0"
   }
 }

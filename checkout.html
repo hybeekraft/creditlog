@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/vendor/intl-tel-input/css/intlTelInput.min.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23D04515'><path d='M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z'/></svg>">
 </head>
@@ -53,7 +54,11 @@
               </div>
               <div class="form-group-item">
                 <label for="custPhone">Phone / WhatsApp Number *</label>
-                <input type="tel" id="custPhone" inputmode="tel" autocomplete="tel" maxlength="14" pattern="^\+[1-9]\d{7,12}$" title="Phone number must start with + and country code, 8-13 digits (e.g. +2348123456789)" placeholder="e.g. +2348123456789" required>
+                <div class="phone-input-wrap" id="custPhoneWrap">
+                  <input type="tel" id="custPhone" name="phone" autocomplete="tel" inputmode="tel" aria-describedby="custPhoneError custPhoneStatus" required>
+                </div>
+                <div class="form-field-error" id="custPhoneError" role="alert" aria-live="polite" hidden></div>
+                <div class="form-field-status" id="custPhoneStatus" aria-live="polite" hidden></div>
               </div>
             </div>
             <div class="form-group-item">
@@ -111,7 +116,9 @@
             <!-- Secondary handle -->
             <div class="form-group-item" id="altContactWrap" style="display: none;">
               <label for="altContactInput" id="altContactLabel">WhatsApp / Telegram Handle</label>
-              <input type="text" id="altContactInput" placeholder="Enter contact handle or leave blank to use phone">
+              <input type="text" id="altContactInput" placeholder="Enter contact handle or leave blank to use phone" aria-describedby="altContactError altContactStatus">
+              <div class="form-field-error" id="altContactError" role="alert" aria-live="polite" hidden></div>
+              <div class="form-field-status" id="altContactStatus" aria-live="polite" hidden></div>
             </div>
 
             <!-- Product fields -->
@@ -206,6 +213,7 @@
   </main>
 
   <script src="/shared.js"></script>
+  <script src="/assets/vendor/intl-tel-input/js/intlTelInputWithUtils.min.js"></script>
   <script>
     // State
     let currentProductId = '';
@@ -220,11 +228,11 @@
     let isNavigatingToPayment = false;
 
     const PENDING_CHECKOUT_KEY = 'creditlog_pending_checkout';
-    const INTL_PHONE_REGEX = /^\+[1-9]\d{7,12}$/;
-    const PHONE_FORMAT_ERROR = 'Phone number must start with + and country code, digits only (8-13 digits, e.g. +2348123456789).';
     const EMAIL_SUGGESTION_DOMAINS = ['gmail.com', 'outlook.com', 'yahoo.com', 'hotmail.com', 'icloud.com'];
     const EMAIL_FORMAT_REGEX = /^[^\s@]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
     let activeEmailSuggestionIdx = -1;
+    let custPhoneController = null;
+    let altPhoneController = null;
 
     // Validate general email format without hardcoding any domain extension.
     function getEmailValidationError(raw) {
@@ -423,21 +431,162 @@
       });
     }
 
-    // Strip spaces/non-digits on input or paste while preserving leading '+' and max 13 digits.
-    function sanitizePhoneInput(raw) {
-      const trimmed = String(raw || '').trim();
-      const digits = trimmed.replace(/\D/g, '').slice(0, 13);
-      return trimmed.startsWith('+') ? '+' + digits : digits;
+    // Evaluate country-specific phone validity while distinguishing possible vs valid numbers.
+    function evaluateIntlPhoneState({ raw, isPossible, isValid, validationError, country, e164, required, label = 'Phone / WhatsApp Number' }) {
+      const value = String(raw || '').trim();
+      if (!value) {
+        return required
+          ? { valid: false, possible: false, e164: '', error: `Please enter your ${label}.`, status: '' }
+          : { valid: true, possible: true, e164: '', error: '', status: '' };
+      }
+      const countryLabel = country ? `${country.name} (+${country.dialCode})` : 'the selected country';
+      if (isValid && e164) {
+        return { valid: true, possible: true, e164, error: '', status: `Valid ${country ? country.name : 'international'} number (${e164})` };
+      }
+      if (isPossible && !isValid) {
+        return {
+          valid: false,
+          possible: true,
+          e164: '',
+          error: `Looks like a possible number length for ${countryLabel}, but it is not a valid ${country ? country.name : ''} phone number.`,
+          status: ''
+        };
+      }
+      const messages = {
+        TOO_SHORT: `${label} is too short for ${countryLabel}.`,
+        TOO_LONG: `${label} is too long for ${countryLabel}.`,
+        INVALID_COUNTRY_CODE: 'Invalid international country code. Select a country or enter a valid + code.',
+        INVALID_LENGTH: `${label} length is invalid for ${countryLabel}.`,
+        IS_POSSIBLE_LOCAL_ONLY: `Include full area or mobile prefix for ${countryLabel}.`
+      };
+      return {
+        valid: false,
+        possible: false,
+        e164: '',
+        error: messages[validationError] || `Enter a valid ${label.toLowerCase()} for ${countryLabel}.`,
+        status: ''
+      };
     }
 
-    function bindPhoneSanitizer(el, shouldSanitize) {
-      if (!el || el.dataset.phoneBound) return;
-      el.dataset.phoneBound = '1';
-      el.addEventListener('input', () => {
-        if (!shouldSanitize()) return;
-        const clean = sanitizePhoneInput(el.value);
-        if (el.value !== clean) el.value = clean;
-      });
+    function createIntlPhoneController({ inputId, errorId, statusId, required, label }) {
+      const input = document.getElementById(inputId);
+      const errorEl = document.getElementById(errorId);
+      const statusEl = document.getElementById(statusId);
+      if (!input) return null;
+
+      let iti = null;
+      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const listenerOpts = ac ? { signal: ac.signal } : undefined;
+
+      if (typeof window.intlTelInput === 'function') {
+        iti = window.intlTelInput(input, {
+          initialCountry: 'ng',
+          countryOrder: ['ng', 'gb', 'us', 'ca', 'gh'],
+          separateDialCode: true,
+          countrySearch: true,
+          formatAsYouType: true,
+          strictMode: false,
+          placeholderNumberPolicy: 'AGGRESSIVE',
+          countrySelectorMode: 'AUTO'
+        });
+      }
+
+      function validate(showUiError) {
+        const raw = input.value;
+        let state;
+        if (iti && typeof window.intlTelInput === 'function') {
+          const fmt = window.intlTelInput.NUMBER_FORMAT ? window.intlTelInput.NUMBER_FORMAT.E164 : 'E164';
+          const country = iti.getSelectedCountry();
+          const e164 = iti.getNumber(fmt);
+          const isPossible = Boolean(iti.isValidNumber());
+          const isValid = Boolean(iti.isValidNumberPrecise());
+          const validationError = iti.getValidationError();
+          state = evaluateIntlPhoneState({ raw, isPossible, isValid, validationError, country, e164, required, label });
+        } else {
+          const clean = String(raw || '').trim().replace(/[\s-]+/g, '');
+          const basicOk = /^\+[1-9]\d{6,14}$/.test(clean);
+          state = evaluateIntlPhoneState({
+            raw,
+            isPossible: basicOk,
+            isValid: basicOk,
+            validationError: clean.startsWith('+') ? 'INVALID_LENGTH' : 'INVALID_COUNTRY_CODE',
+            country: null,
+            e164: basicOk ? clean : '',
+            required,
+            label
+          });
+        }
+
+        input.setCustomValidity(state.error);
+        const showErr = Boolean(state.error) && Boolean(showUiError);
+        if (errorEl) {
+          errorEl.textContent = showErr ? state.error : '';
+          errorEl.hidden = !showErr;
+        }
+        input.classList.toggle('is-invalid', showErr);
+        input.setAttribute('aria-invalid', showErr ? 'true' : 'false');
+
+        if (statusEl) {
+          const showStatus = Boolean(state.valid && state.status);
+          statusEl.textContent = showStatus ? state.status : '';
+          statusEl.hidden = !showStatus;
+        }
+        return state;
+      }
+
+      function setValue(raw) {
+        const cleaned = String(raw || '').trim();
+        if (iti) {
+          if (cleaned) iti.setNumber(cleaned);
+          else input.value = '';
+        } else {
+          input.value = cleaned;
+        }
+        return validate(false);
+      }
+
+      input.addEventListener('input', () => {
+        const hadVisibleError = Boolean(errorEl && !errorEl.hidden);
+        validate(hadVisibleError);
+      }, listenerOpts);
+
+      input.addEventListener('countrychange', () => {
+        const hadVisibleError = Boolean(errorEl && !errorEl.hidden);
+        validate(hadVisibleError);
+      }, listenerOpts);
+
+      input.addEventListener('blur', () => {
+        setTimeout(() => {
+          const wrap = input.closest('.iti') || input.parentElement;
+          if (!wrap || !wrap.contains(document.activeElement)) {
+            if (input.value.trim()) validate(true);
+            else validate(false);
+          }
+        }, 80);
+      }, listenerOpts);
+
+      input.addEventListener('invalid', () => validate(true), listenerOpts);
+
+      return {
+        input,
+        get iti() { return iti; },
+        validate,
+        setValue,
+        getCountryIso2() {
+          const c = iti && iti.getSelectedCountry();
+          return c ? c.iso2 : 'ng';
+        },
+        destroy() {
+          if (ac) ac.abort();
+          if (iti) iti.destroy();
+          iti = null;
+          input.setCustomValidity('');
+          input.classList.remove('is-invalid');
+          input.removeAttribute('aria-invalid');
+          if (errorEl) { errorEl.textContent = ''; errorEl.hidden = true; }
+          if (statusEl) { statusEl.textContent = ''; statusEl.hidden = true; }
+        }
+      };
     }
 
     // Cancel and go back
@@ -644,12 +793,17 @@
             document.getElementById('custEmail').value = pending.customerEmail;
             updateEmailValidity(false);
           }
-          if (pending.customerPhone) document.getElementById('custPhone').value = sanitizePhoneInput(pending.customerPhone);
+          if (pending.customerPhone) {
+            if (custPhoneController) custPhoneController.setValue(pending.customerPhone);
+            else document.getElementById('custPhone').value = pending.customerPhone;
+          }
           if (pending.deliveryChannel) selectChannel(pending.deliveryChannel);
           if (pending.deliveryContact && pending.deliveryContact !== pending.customerPhone && pending.deliveryContact !== pending.customerEmail) {
-            document.getElementById('altContactInput').value = pending.deliveryChannel === 'WhatsApp'
-              ? sanitizePhoneInput(pending.deliveryContact)
-              : pending.deliveryContact;
+            if (pending.deliveryChannel === 'WhatsApp' && altPhoneController) {
+              altPhoneController.setValue(pending.deliveryContact);
+            } else {
+              document.getElementById('altContactInput').value = pending.deliveryContact;
+            }
           }
           if (pending.productSpecificInfo) document.getElementById('productSpecificInput').value = pending.productSpecificInfo;
           if (pending.notes) document.getElementById('orderNotes').value = pending.notes;
@@ -668,7 +822,10 @@
             document.getElementById('custEmail').value = savedCust.email;
             updateEmailValidity(false);
           }
-          if (savedCust.phone) document.getElementById('custPhone').value = sanitizePhoneInput(savedCust.phone);
+          if (savedCust.phone) {
+            if (custPhoneController) custPhoneController.setValue(savedCust.phone);
+            else document.getElementById('custPhone').value = savedCust.phone;
+          }
         }
       } catch (e) {
         const savedCust = JSON.parse(localStorage.getItem('creditlog_last_customer') || '{}');
@@ -677,7 +834,10 @@
           document.getElementById('custEmail').value = savedCust.email;
           updateEmailValidity(false);
         }
-        if (savedCust.phone) document.getElementById('custPhone').value = sanitizePhoneInput(savedCust.phone);
+        if (savedCust.phone) {
+          if (custPhoneController) custPhoneController.setValue(savedCust.phone);
+          else document.getElementById('custPhone').value = savedCust.phone;
+        }
       }
 
       // Get price quote from server
@@ -758,18 +918,38 @@
         altWrap.style.display = 'block';
         altLabel.textContent = 'WhatsApp Number (or leave blank to use phone above)';
         if (altInput) {
-          altInput.placeholder = 'e.g. +2348123456789 (or leave blank)';
-          altInput.maxLength = 14;
-          altInput.value = sanitizePhoneInput(altInput.value);
+          const previousVal = altInput.value.trim();
+          altInput.type = 'tel';
+          altInput.inputMode = 'tel';
+          altInput.placeholder = '';
+          if (!altPhoneController) {
+            altPhoneController = createIntlPhoneController({
+              inputId: 'altContactInput',
+              errorId: 'altContactError',
+              statusId: 'altContactStatus',
+              required: false,
+              label: 'WhatsApp Number'
+            });
+          }
+          if (previousVal && altPhoneController) altPhoneController.setValue(previousVal);
         }
       } else if (chan === 'Telegram') {
+        if (altPhoneController) {
+          altPhoneController.destroy();
+          altPhoneController = null;
+        }
         altWrap.style.display = 'block';
         altLabel.textContent = 'Telegram Username / Handle (@username)';
         if (altInput) {
+          altInput.type = 'text';
+          altInput.inputMode = 'text';
           altInput.placeholder = 'Enter contact handle or leave blank to use phone';
-          altInput.removeAttribute('maxlength');
         }
       } else {
+        if (altPhoneController) {
+          altPhoneController.destroy();
+          altPhoneController = null;
+        }
         altWrap.style.display = 'none';
       }
     }
@@ -787,14 +967,7 @@
       const email = emailEl.value.trim();
       emailEl.value = email;
       const phoneEl = document.getElementById('custPhone');
-      const phone = sanitizePhoneInput(phoneEl.value);
-      phoneEl.value = phone;
       const altEl = document.getElementById('altContactInput');
-      let altContact = altEl ? altEl.value.trim() : '';
-      if (selectedDeliveryChannel === 'WhatsApp' && altContact) {
-        altContact = sanitizePhoneInput(altContact);
-        altEl.value = altContact;
-      }
       const productSpecific = document.getElementById('productSpecificInput').value.trim();
       const notes = document.getElementById('orderNotes').value.trim();
 
@@ -809,15 +982,46 @@
         emailEl.focus();
         return;
       }
-      if (!INTL_PHONE_REGEX.test(phone)) {
-        showToast(PHONE_FORMAT_ERROR);
+
+      const phoneCheck = custPhoneController
+        ? custPhoneController.validate(true)
+        : evaluateIntlPhoneState({
+            raw: phoneEl.value,
+            isPossible: /^\+[1-9]\d{6,14}$/.test(String(phoneEl.value || '').trim().replace(/[\s-]+/g, '')),
+            isValid: /^\+[1-9]\d{6,14}$/.test(String(phoneEl.value || '').trim().replace(/[\s-]+/g, '')),
+            validationError: String(phoneEl.value || '').trim().startsWith('+') ? 'INVALID_LENGTH' : 'INVALID_COUNTRY_CODE',
+            country: null,
+            e164: String(phoneEl.value || '').trim().replace(/[\s-]+/g, ''),
+            required: true,
+            label: 'Phone / WhatsApp Number'
+          });
+      if (!phoneCheck.valid) {
+        showToast(phoneCheck.error);
         phoneEl.focus();
         return;
       }
-      if (selectedDeliveryChannel === 'WhatsApp' && altContact && !INTL_PHONE_REGEX.test(altContact)) {
-        showToast(PHONE_FORMAT_ERROR);
-        if (altEl) altEl.focus();
-        return;
+      const phone = phoneCheck.e164;
+
+      let altContact = altEl ? altEl.value.trim() : '';
+      if (selectedDeliveryChannel === 'WhatsApp' && altContact) {
+        const altCheck = altPhoneController
+          ? altPhoneController.validate(true)
+          : evaluateIntlPhoneState({
+              raw: altContact,
+              isPossible: /^\+[1-9]\d{6,14}$/.test(altContact.replace(/[\s-]+/g, '')),
+              isValid: /^\+[1-9]\d{6,14}$/.test(altContact.replace(/[\s-]+/g, '')),
+              validationError: altContact.startsWith('+') ? 'INVALID_LENGTH' : 'INVALID_COUNTRY_CODE',
+              country: null,
+              e164: altContact.replace(/[\s-]+/g, ''),
+              required: false,
+              label: 'WhatsApp Number'
+            });
+        if (!altCheck.valid) {
+          showToast(altCheck.error);
+          if (altEl) altEl.focus();
+          return;
+        }
+        altContact = altCheck.e164;
       }
 
       // Save customer details for future orders
@@ -871,8 +1075,13 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-      bindPhoneSanitizer(document.getElementById('custPhone'), () => true);
-      bindPhoneSanitizer(document.getElementById('altContactInput'), () => selectedDeliveryChannel === 'WhatsApp');
+      custPhoneController = createIntlPhoneController({
+        inputId: 'custPhone',
+        errorId: 'custPhoneError',
+        statusId: 'custPhoneStatus',
+        required: true,
+        label: 'Phone / WhatsApp Number'
+      });
       initEmailAutocomplete();
       initCheckout();
     });
