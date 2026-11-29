@@ -55,10 +55,9 @@
               <div class="form-group-item">
                 <label for="custPhone">Phone / WhatsApp Number *</label>
                 <div class="phone-input-wrap" id="custPhoneWrap">
-                  <input type="tel" id="custPhone" name="phone" autocomplete="tel" inputmode="tel" aria-describedby="custPhoneError custPhoneStatus" required>
+                  <input type="tel" id="custPhone" name="phone" autocomplete="tel" inputmode="tel" aria-describedby="custPhoneError" required>
                 </div>
                 <div class="form-field-error" id="custPhoneError" role="alert" aria-live="polite" hidden></div>
-                <div class="form-field-status" id="custPhoneStatus" aria-live="polite" hidden></div>
               </div>
             </div>
             <div class="form-group-item">
@@ -116,9 +115,8 @@
             <!-- Secondary handle -->
             <div class="form-group-item" id="altContactWrap" style="display: none;">
               <label for="altContactInput" id="altContactLabel">WhatsApp / Telegram Handle</label>
-              <input type="text" id="altContactInput" placeholder="Enter contact handle or leave blank to use phone" aria-describedby="altContactError altContactStatus">
+              <input type="text" id="altContactInput" placeholder="Enter contact handle or leave blank to use phone" aria-describedby="altContactError">
               <div class="form-field-error" id="altContactError" role="alert" aria-live="polite" hidden></div>
-              <div class="form-field-status" id="altContactStatus" aria-live="polite" hidden></div>
             </div>
 
             <!-- Product fields -->
@@ -436,20 +434,19 @@
       const value = String(raw || '').trim();
       if (!value) {
         return required
-          ? { valid: false, possible: false, e164: '', error: `Please enter your ${label}.`, status: '' }
-          : { valid: true, possible: true, e164: '', error: '', status: '' };
+          ? { valid: false, possible: false, e164: '', error: `Please enter your ${label}.` }
+          : { valid: true, possible: true, e164: '', error: '' };
       }
       const countryLabel = country ? `${country.name} (+${country.dialCode})` : 'the selected country';
       if (isValid && e164) {
-        return { valid: true, possible: true, e164, error: '', status: `Valid ${country ? country.name : 'international'} number (${e164})` };
+        return { valid: true, possible: true, e164, error: '' };
       }
       if (isPossible && !isValid) {
         return {
           valid: false,
           possible: true,
           e164: '',
-          error: `Looks like a possible number length for ${countryLabel}, but it is not a valid ${country ? country.name : ''} phone number.`,
-          status: ''
+          error: `Looks like a possible number length for ${countryLabel}, but it is not a valid ${country ? country.name : ''} phone number.`
         };
       }
       const messages = {
@@ -463,15 +460,13 @@
         valid: false,
         possible: false,
         e164: '',
-        error: messages[validationError] || `Enter a valid ${label.toLowerCase()} for ${countryLabel}.`,
-        status: ''
+        error: messages[validationError] || `Enter a valid ${label.toLowerCase()} for ${countryLabel}.`
       };
     }
 
-    function createIntlPhoneController({ inputId, errorId, statusId, required, label }) {
+    function createIntlPhoneController({ inputId, errorId, required, label }) {
       const input = document.getElementById(inputId);
       const errorEl = document.getElementById(errorId);
-      const statusEl = document.getElementById(statusId);
       if (!input) return null;
 
       let iti = null;
@@ -525,12 +520,6 @@
         }
         input.classList.toggle('is-invalid', showErr);
         input.setAttribute('aria-invalid', showErr ? 'true' : 'false');
-
-        if (statusEl) {
-          const showStatus = Boolean(state.valid && state.status);
-          statusEl.textContent = showStatus ? state.status : '';
-          statusEl.hidden = !showStatus;
-        }
         return state;
       }
 
@@ -584,7 +573,6 @@
           input.classList.remove('is-invalid');
           input.removeAttribute('aria-invalid');
           if (errorEl) { errorEl.textContent = ''; errorEl.hidden = true; }
-          if (statusEl) { statusEl.textContent = ''; statusEl.hidden = true; }
         }
       };
     }
@@ -926,7 +914,6 @@
             altPhoneController = createIntlPhoneController({
               inputId: 'altContactInput',
               errorId: 'altContactError',
-              statusId: 'altContactStatus',
               required: false,
               label: 'WhatsApp Number'
             });
@@ -1078,7 +1065,6 @@
       custPhoneController = createIntlPhoneController({
         inputId: 'custPhone',
         errorId: 'custPhoneError',
-        statusId: 'custPhoneStatus',
         required: true,
         label: 'Phone / WhatsApp Number'
       });
