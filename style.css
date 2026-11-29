@@ -7207,9 +7207,11 @@ body {
   .header-explore-btn .btn-text-full {
     display: none !important;
   }
+
   .header-explore-btn .btn-text-mobile {
     display: inline !important;
   }
+
   .header-explore-btn .btn-arrow {
     display: none !important;
   }
@@ -8490,6 +8492,7 @@ body {
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
   }
+
   .category-selection-title {
     font-size: 20px;
   }
@@ -8500,6 +8503,7 @@ body {
     grid-template-columns: 1fr;
     gap: 10px;
   }
+
   .category-select-card {
     padding: 12px 14px;
   }
@@ -9022,16 +9026,20 @@ body {
   .checkout-layout-grid {
     grid-template-columns: 1fr;
   }
+
   .checkout-left-col {
     order: 1;
   }
+
   .order-summary-card {
     position: static;
     order: 2;
   }
+
   .form-row-2 {
     grid-template-columns: 1fr;
   }
+
   .email-suggestion-item {
     min-height: 44px;
     font-size: 14px;
