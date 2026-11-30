@@ -17,6 +17,7 @@ import ssl
 import time
 from email.message import EmailMessage
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import quote as url_quote
 
 from aiohttp import web
@@ -58,6 +59,33 @@ def _json(status, **body):
 
 def _setting(service, key, default=""):
     return service["get_setting"](key, default)
+
+
+def _json_setting(service, key, default):
+    try:
+        parsed = json.loads(_setting(service, key, ""))
+        return parsed if isinstance(parsed, type(default)) else default
+    except (TypeError, json.JSONDecodeError):
+        return default
+
+
+def _supplier_settings_payload(service):
+    current = service["supplier_registry"].get()
+    try:
+        low_bal = float(_setting(service, "web_low_balance_threshold", "0") or 0)
+    except (ValueError, TypeError):
+        low_bal = 0.0
+    return {
+        "mode": "live",
+        "baseUrl": current.base_url,
+        "markupPercent": service["get_default_margin"](),
+        "usdToNgnRate": service["get_usd_ngn_rate"](),
+        "lowBalanceThreshold": low_bal,
+        "autoFulfill": _setting(service, "fulfillment_mode", "auto") in ("auto", "instant"),
+        "priceTiers": _json_setting(service, "web_price_tiers", []),
+        "categoryMultipliers": _json_setting(service, "web_category_multipliers", {}),
+        "productOverrides": _json_setting(service, "web_product_overrides", {}),
+    }
 
 
 def _log(service, actor, action, details=""):
@@ -170,49 +198,51 @@ def _require_admin(req, *roles):
     return claims, None
 
 
-def _infer_product_brand(name, category=""):
-    target = f"{name or ''} {category or ''}".lower()
-    if "qwen" in target:
-        return "Qwen", "qwen"
-    if "codex" in target:
-        return "Codex", "codex"
-    if "kimi" in target or "moonshot" in target:
-        return "Kimi", "kimi"
-    if "deepseek" in target:
-        return "DeepSeek", "deepseek"
-    if "claude" in target or "anthropic" in target:
-        return "Claude", "claude"
-    if "chatgpt" in target or "openai" in target:
-        return "ChatGPT", "chatgpt"
-    if "gemini" in target:
-        return "Gemini", "gemini"
-    parts = (name or "").split()
-    first = parts[0] if parts else ""
-    if first.lower() in ("api", "api key", "api tokens"):
-        first = ""
-    return first, (first.lower() if first else "")
+def _bulk_pricing(service, row, quantity, unit_cents):
+    calc_fn = service["calculate_bulk_order_price"] if "calculate_bulk_order_price" in service else None
+    if calc_fn:
+        return calc_fn(row, quantity, unit_price_cents=unit_cents)
+    qty = max(1, int(quantity or 1))
+    base_unit = max(1, int(unit_cents))
+    return {
+        "base_unit_cents": base_unit,
+        "unit_cents": base_unit,
+        "unit_discount_cents": 0,
+        "total_cents": base_unit * qty,
+        "base_total_cents": base_unit * qty,
+        "discount_total_cents": 0,
+        "matched_tier": None,
+        "tiers": [],
+        "floored_by_cost": False,
+    }
 
 
 def _product(service, row):
     data = dict(row)
     stock_count = service["stock_count"](data["id"])
     is_supplier = bool(data.get("auto_fulfill") and data.get("supplier_product_id"))
-    stock = data.get("supplier_stock") if is_supplier else stock_count
+    sup_stock = data.get("supplier_stock")
+    stock = sup_stock if sup_stock is not None else (stock_count if not is_supplier else None)
     available = 999999 if is_supplier and stock is None else max(0, int(stock or 0))
     price = int(data.get("price") or 0)
     cost = int(data.get("supplier_price") or 0)
-    raw_brand = data.get("web_brand") or ""
-    inferred_brand, inferred_icon = _infer_product_brand(data.get("name"), data.get("category"))
-    brand = raw_brand if (raw_brand and raw_brand.lower() != "api") else (inferred_brand or raw_brand)
-    icon_type = data.get("iconType") or inferred_icon or (brand.lower() if brand else "")
-    brand_class = f"tile-{icon_type}" if icon_type else "tile-brand-default"
+    tiers_fn = service["get_effective_bulk_tiers"] if "get_effective_bulk_tiers" in service else None
+    eff_tiers = tiers_fn(row, unit_price_cents=price) if tiers_fn else []
+    bulk_tiers = [
+        {
+            "minQty": t["min_qty"],
+            "type": t["type"],
+            "value": t["value"],
+            "unitPriceUsd": round(t["unit_cents"] / 100, 2),
+            "discountPerUnitUsd": round(t["discount_cents"] / 100, 2),
+        }
+        for t in eff_tiers
+    ]
     return {
         "id": str(data["id"]), "botProductId": data["id"],
         "name": data["name"], "title": data["name"],
         "description": data.get("description") or "",
-        "brand": brand,
-        "iconType": icon_type,
-        "brandClass": brand_class,
+        "brand": data.get("web_brand") or (data["name"].split()[0] if data["name"] else ""),
         "logoUrl": data.get("web_logo_url") or "",
         "importantRequirements": data.get("web_requirements") or "",
         "howItIsDelivered": data.get("web_delivery_instructions") or "",
@@ -230,6 +260,7 @@ def _product(service, row):
         "autoFulfill": bool(data.get("auto_fulfill")),
         "deliveryType": data.get("delivery_type") or "auto",
         "variants": json.loads(data.get("web_options_json") or "[]"),
+        "bulkTiers": bulk_tiers,
         "margin": data.get("margin"), "fixedPrice": bool(data.get("fixed_price")),
     }
 
@@ -307,6 +338,8 @@ def _migrate_schema(service):
         "web_brand": "TEXT DEFAULT ''", "web_logo_url": "TEXT DEFAULT ''",
         "web_requirements": "TEXT DEFAULT ''", "web_delivery_instructions": "TEXT DEFAULT ''",
         "web_options_json": "TEXT DEFAULT '[]'", "web_duration": "TEXT DEFAULT ''",
+        "bulk_tiers": "TEXT DEFAULT NULL",
+        "delisted": "INTEGER DEFAULT 0",
     }
     for name, definition in product_additions.items():
         if name not in product_columns:
@@ -319,6 +352,14 @@ def _migrate_schema(service):
     db.execute("""CREATE TABLE IF NOT EXISTS web_audit_logs(
         id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL,
         action TEXT NOT NULL, details TEXT DEFAULT '', created_at TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS categories(
+        key TEXT PRIMARY KEY, name TEXT NOT NULL, icon TEXT NOT NULL,
+        sort_order INTEGER DEFAULT 0, guide_text TEXT DEFAULT NULL)""")
+    category_columns = {row[1] for row in db.execute("PRAGMA table_info(categories)").fetchall()}
+    if "guide_text" not in category_columns:
+        db.execute("ALTER TABLE categories ADD COLUMN guide_text TEXT DEFAULT NULL")
+    db.execute("""CREATE TABLE IF NOT EXISTS custom_emojis(
+        key TEXT PRIMARY KEY, emoji_id TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)""")
     username = os.environ.get("WEB_ADMIN_USERNAME", "").strip()
     password = os.environ.get("WEB_ADMIN_PASSWORD", "")
     if username and password:
@@ -366,17 +407,53 @@ def _supplier_vendor_list(service):
             for name, client in registry.list_suppliers().items()]
 
 
+class ServiceWrapper:
+    """Provides dictionary-like subscription access for module or object targets."""
+    def __init__(self, target):
+        self._target = target
+
+    def __getitem__(self, item):
+        if isinstance(self._target, dict):
+            return self._target[item]
+        if hasattr(self._target, item):
+            return getattr(self._target, item)
+        raise KeyError(item)
+
+    def __setitem__(self, key, value):
+        if isinstance(self._target, dict):
+            self._target[key] = value
+        else:
+            setattr(self._target, key, value)
+
+    def __getattr__(self, item):
+        if isinstance(self._target, dict):
+            return self._target.get(item)
+        return getattr(self._target, item)
+
+    def get(self, key, default=None):
+        if isinstance(self._target, dict):
+            return self._target.get(key, default)
+        return getattr(self._target, key, default)
+
+    def __contains__(self, key):
+        if isinstance(self._target, dict):
+            return key in self._target
+        return hasattr(self._target, key)
+
+
 def register_web_routes(app, service):
+    if not isinstance(service, dict):
+        service = ServiceWrapper(service)
     _migrate_schema(service)
     stored_suppliers = _supplier_configs(service)
     if stored_suppliers:
         _apply_supplier_configs(service, stored_suppliers)
     for setting, variable in (("binance_pay_id", "BINANCE_PAY_ID"), ("crypto_usdt_trc20", "CRYPTO_USDT_TRC20"), ("crypto_usdt_bep20", "CRYPTO_USDT_BEP20"), ("support_url", "SUPPORT_URL"), ("channel_url", "CHANNEL_URL")):
-        saved = _setting(service, setting, "")
-        if saved:
+        saved = _setting(service, setting, None)
+        if saved is not None:
             service[variable] = saved
     try:
-        service["LOW_STOCK"] = int(_setting(service, "low_stock", str(service["LOW_STOCK"])))
+        service["LOW_STOCK"] = int(_setting(service, "low_stock", str(service.get("LOW_STOCK", 5))))
     except (ValueError, TypeError):
         pass
 
@@ -394,7 +471,7 @@ def register_web_routes(app, service):
 
     async def products(req):
         db = service["db"]
-        sql = "SELECT * FROM products WHERE active=1 ORDER BY category, name"
+        sql = "SELECT * FROM products WHERE active=1 AND COALESCE(delisted, 0)=0 ORDER BY category, name"
         rows = db.execute(sql).fetchall()
         items = [_product(service, row) for row in rows]
         category = req.query.get("category", "all").lower()
@@ -406,7 +483,7 @@ def register_web_routes(app, service):
         return _json(200, success=True, count=len(items), exchangeRate={"USD_TO_NGN": service["get_usd_ngn_rate"]()}, data=items)
 
     async def product_detail(req):
-        row = service["db"].execute("SELECT * FROM products WHERE id=? AND active=1", (req.match_info["product_id"],)).fetchone()
+        row = service["db"].execute("SELECT * FROM products WHERE id=? AND active=1 AND COALESCE(delisted, 0)=0", (req.match_info["product_id"],)).fetchone()
         if not row:
             return _json(404, success=False, message="Product not found.")
         return _json(200, success=True, exchangeRate={"USD_TO_NGN": service["get_usd_ngn_rate"]()}, data=_product(service, row))
@@ -420,7 +497,7 @@ def register_web_routes(app, service):
             return _json(400, success=False, message="A valid product and quantity are required.")
         if not 1 <= quantity <= 100:
             return _json(422, success=False, message="Quantity must be between 1 and 100.")
-        row = service["db"].execute("SELECT * FROM products WHERE id=? AND active=1", (product_id,)).fetchone()
+        row = service["db"].execute("SELECT * FROM products WHERE id=? AND active=1 AND COALESCE(delisted, 0)=0", (product_id,)).fetchone()
         if not row:
             return _json(404, success=False, message="Product not found or unavailable.")
         available, count = service["check_product_stock_available"](row, quantity)
@@ -429,15 +506,46 @@ def register_web_routes(app, service):
             unit_cents, duration = _selected_product_price(row, duration)
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             return _json(422, success=False, message=str(exc) or "Product option is invalid.")
-        total_cents = unit_cents * quantity
+        pricing = _bulk_pricing(service, row, quantity, unit_cents)
+        eff_unit_cents = pricing["unit_cents"]
+        total_cents = pricing["total_cents"]
         rate = service["get_usd_ngn_rate"]()
         usd_total = round(total_cents / 100, 2)
         ngn_total = round(usd_total * rate)
         currency = body.get("currency", "NGN").upper()
         return _json(200, success=True, productId=str(product_id), productName=row["name"], quantity=quantity,
-                     availableStock=count, inStock=bool(available), duration=duration, unitPriceUsd=round(unit_cents / 100, 2),
+                     availableStock=count, inStock=bool(available), duration=duration,
+                     baseUnitPriceUsd=round(unit_cents / 100, 2),
+                     unitPriceUsd=round(eff_unit_cents / 100, 2),
+                     bulkDiscountApplied=bool(pricing["discount_total_cents"] > 0),
+                     savingsUsd=round(pricing["discount_total_cents"] / 100, 2),
                      totalUsd=usd_total, totalNgn=ngn_total, currency=currency,
                      formattedPrice=f"${usd_total:.2f}" if currency == "USD" else f"₦{ngn_total:,}")
+
+    async def inventory_reserve(req):
+        try:
+            body = await req.json()
+            product_id = int(body.get("productId"))
+            quantity = int(body.get("quantity", 1))
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return _json(400, success=False, message="Valid product and quantity are required.")
+        row = service["db"].execute("SELECT * FROM products WHERE id=? AND active=1 AND COALESCE(delisted, 0)=0", (product_id,)).fetchone()
+        if not row:
+            return _json(404, success=False, message="Product not found or unavailable.")
+        if "verify_live_product_stock" in service:
+            available, count, row, live_err = await service["verify_live_product_stock"](row, quantity)
+            if not available:
+                return _json(409, success=False, message=live_err or "Product is currently out of stock.")
+        else:
+            available, count = service["check_product_stock_available"](row, quantity)
+            if not available:
+                return _json(409, success=False, message=f"Only {count} units are available.")
+        expires_at = int(time.time() * 1000) + 15 * 60 * 1000
+        token = secrets.token_hex(16)
+        return _json(200, success=True, reservationToken=token, expiresAt=expires_at, availableStock=count)
+
+    async def inventory_release(req):
+        return _json(200, success=True, message="Reservation released.")
 
     async def create_order(req):
         try:
@@ -461,12 +569,17 @@ def register_web_routes(app, service):
                 return _json(422, success=False, message=wa_err)
         if not 1 <= quantity <= 100:
             return _json(422, success=False, message="Quantity must be between 1 and 100.")
-        row = service["db"].execute("SELECT * FROM products WHERE id=? AND active=1", (product_id,)).fetchone()
+        row = service["db"].execute("SELECT * FROM products WHERE id=? AND active=1 AND COALESCE(delisted, 0)=0", (product_id,)).fetchone()
         if not row:
             return _json(404, success=False, message="Product not found or unavailable.")
-        available, count = service["check_product_stock_available"](row, quantity)
-        if not available:
-            return _json(409, success=False, message=f"Only {count} units are available.")
+        if "verify_live_product_stock" in service:
+            available, count, row, live_err = await service["verify_live_product_stock"](row, quantity)
+            if not available:
+                return _json(409, success=False, message=live_err or "Product is currently out of stock.")
+        else:
+            available, count = service["check_product_stock_available"](row, quantity)
+            if not available:
+                return _json(409, success=False, message=f"Only {count} units are available.")
         method = str(body.get("gateway", "bachs")).strip().lower()
         allowed = {"bachs", "bank", "binance", "trc20", "bep20"}
         if method not in allowed:
@@ -476,7 +589,7 @@ def register_web_routes(app, service):
             unit_cents, duration = _selected_product_price(row, duration)
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             return _json(422, success=False, message=str(exc) or "Product option is invalid.")
-        total = unit_cents * quantity
+        total = _bulk_pricing(service, row, quantity, unit_cents)["total_cents"]
         token = secrets.token_urlsafe(32)
         cur = service["db"].execute(
             "INSERT INTO orders(user_id,product_id,product_name,price,quantity,payment_method,status,customer_name,customer_email,customer_phone,delivery_channel,web_order_token_hash,web_currency,customer_notes,web_plan,delivery_contact) VALUES(?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -722,7 +835,7 @@ def register_web_routes(app, service):
         claims, error = _require_admin(req, "admin", "manager")
         if error:
             return error
-        rows = service["db"].execute("SELECT * FROM products ORDER BY category,name").fetchall()
+        rows = service["db"].execute("SELECT * FROM products WHERE COALESCE(delisted, 0)=0 ORDER BY category,name").fetchall()
         items = [_product(service, row) for row in rows]
         low_stock = sum(1 for p in items if p["enabled"] and p["totalStock"] <= service["LOW_STOCK"])
         return _json(200, success=True, count=len(items), products=items,
@@ -741,12 +854,77 @@ def register_web_routes(app, service):
         return _json(200, success=True, total=service["db"].execute("SELECT COUNT(*) FROM orders").fetchone()[0],
                      limit=limit, offset=offset, orders=orders)
 
+    async def admin_supplier_orders(req):
+        claims, error = _require_admin(req, "admin", "manager")
+        if error:
+            return error
+        vendor_id = req.query.get("vendorId", "").strip()
+        client = service["supplier_registry"].get(vendor_id) if vendor_id else service["supplier_registry"].get()
+        if not client:
+            return _json(404, success=False, message="Supplier is not configured.")
+        try:
+            orders = await client.get_orders()
+        except Exception:
+            return _json(502, success=False, message="Supplier order history is unavailable.")
+        fields = {
+            "orderCode": ("orderCode", "order_code", "id"),
+            "product": ("productId", "product_id", "product_name", "productName"),
+            "amount": ("price", "cost", "amount"),
+            "quantity": ("quantity", "qty"),
+            "status": ("status", "state"),
+            "createdAt": ("createdAt", "created_at", "date", "created"),
+        }
+        items = []
+        for order in (orders if isinstance(orders, list) else [])[:100]:
+            if not isinstance(order, dict):
+                continue
+            items.append({key: next((order[name] for name in aliases if order.get(name) is not None), "")
+                          for key, aliases in fields.items()})
+        return _json(200, success=True, supplier=vendor_id or service["supplier_registry"].default_name(),
+                     count=len(items), orders=items)
+
     async def admin_logs(req):
         claims, error = _require_admin(req, "admin", "manager")
         if error:
             return error
         rows = service["db"].execute("SELECT * FROM web_audit_logs ORDER BY id DESC LIMIT 500").fetchall()
         return _json(200, success=True, count=len(rows), logs=[dict(row) for row in rows])
+
+    async def admin_upload_logo(req):
+        claims, error = _require_admin(req, "admin", "manager")
+        if error:
+            return error
+        try:
+            body = await req.json()
+            data = str(body.get("data", "")).strip()
+            file_name = str(body.get("fileName", "brand-logo")).strip()
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return _json(400, success=False, message="Invalid upload request.")
+        if not data:
+            return _json(400, success=False, message="Missing base64 logo data.")
+        match = re.match(r"^data:image/([a-zA-Z0-9\+\-\.]+);base64,(.+)$", data)
+        ext = "png"
+        base64_str = data
+        if match:
+            raw_mime = match.group(1).lower()
+            if "svg" in raw_mime:
+                ext = "svg"
+            elif "jpeg" in raw_mime or "jpg" in raw_mime:
+                ext = "jpg"
+            elif "webp" in raw_mime:
+                ext = "webp"
+            base64_str = match.group(2)
+        clean_base = re.sub(r"[^a-z0-9_-]", "-", file_name.split(".")[0].lower())[:40] or "logo"
+        target_name = f"logo-{int(time.time() * 1000)}-{clean_base}.{ext}"
+        icons_dir = Path(r"C:\Users\DELL\creditlog\assets\icons")
+        icons_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            (icons_dir / target_name).write_bytes(base64.b64decode(base64_str))
+        except Exception:
+            return _json(500, success=False, message="Failed to write logo file.")
+        relative_url = f"assets/icons/{target_name}"
+        _log(service, claims["sub"], "Upload Logo", target_name)
+        return _json(200, success=True, message="Logo uploaded successfully.", url=relative_url, fileName=target_name)
 
     async def admin_product_create(req):
         claims, error = _require_admin(req, "admin", "manager")
@@ -1043,43 +1221,63 @@ def register_web_routes(app, service):
                            "activeCustomers": customers, "pendingDeliveries": pending},
                      chart=chart, recentOrders=recent)
 
+    def _admin_settings_snapshot():
+        keys = [
+            "profit_margin", "usd_ngn_rate", "bachs_enabled", "bachs_base_url",
+            "bachs_currency", "bachs_callback_url", "fsub_channels", "fsub_enabled",
+            "fsub_check_admin", "fulfillment_mode", "featured_products",
+            "broadcaster_enabled", "low_stock", "auto_crawler_enabled",
+            "crawler_interval_minutes",
+        ]
+        values = {key: _setting(service, key) for key in keys}
+        values.update({"profit_margin": service["get_default_margin"](),
+                       "usd_ngn_rate": service["get_usd_ngn_rate"](),
+                       "bachs_enabled": "1" if service["is_bachs_enabled"]() else "0",
+                       "bachs_base_url": service["get_bachs_base_url"](service["get_bachs_key"]()),
+                       "bachs_currency": service["get_bachs_currency"](),
+                       "bachs_callback_url": _setting(service, "bachs_callback_url", service.get("BACHS_CALLBACK_URL", "")),
+                       "fsub_channels": ",".join(service["get_fsub_channels"]()),
+                       "fsub_enabled": "1" if service["is_fsub_enabled"]() else "0",
+                       "fsub_check_admin": _setting(service, "fsub_check_admin", "0"),
+                       "broadcaster_enabled": _setting(service, "broadcaster_enabled", "1"),
+                       "auto_crawler_enabled": _setting(service, "auto_crawler_enabled", "1"),
+                       "crawler_interval_minutes": int(_setting(service, "crawler_interval_minutes", "360") or 360),
+                       "bot_username": service.get("BOT_USERNAME", ""),
+                       "fulfillment_mode": _setting(service, "fulfillment_mode", "auto")})
+        values["low_stock"] = int(service.get("LOW_STOCK", 5))
+        values["bankAccounts"] = service["get_bank_accounts"]()
+        values["bachsConfigured"] = service["is_bachs_configured"]()
+        values["bachsApiKeyMasked"] = "••••••••" if service["get_bachs_key"]() else ""
+        values["exchangeRate"] = service["get_usd_ngn_rate"]()
+        cats = service["db"].execute(
+            "SELECT key,name,icon,sort_order,COALESCE(guide_text,'') AS guide_text FROM categories ORDER BY sort_order,rowid"
+        ).fetchall()
+        values["categories"] = [{**dict(x), "guideText": x["guide_text"]} for x in cats]
+        values["featuredProducts"] = service["get_featured_product_ids"]()
+        for db_key, camel_key, var_name in (
+            ("binance_pay_id", "binancePayId", "BINANCE_PAY_ID"),
+            ("crypto_usdt_trc20", "cryptoUsdtTrc20", "CRYPTO_USDT_TRC20"),
+            ("crypto_usdt_bep20", "cryptoUsdtBep20", "CRYPTO_USDT_BEP20"),
+            ("support_url", "supportUrl", "SUPPORT_URL"),
+            ("channel_url", "channelUrl", "CHANNEL_URL"),
+        ):
+            saved_val = _setting(service, db_key, None)
+            values[camel_key] = saved_val if saved_val is not None else service.get(var_name, "")
+        return values
+
     async def admin_settings(req):
         claims, error = _require_admin(req, "admin", "manager")
         if error:
             return error
         if req.method == "GET":
-            keys = ["profit_margin", "usd_ngn_rate", "bachs_enabled", "bachs_base_url", "bachs_currency", "bachs_callback_url", "fsub_channels", "fsub_enabled", "fsub_check_admin", "fulfillment_mode", "featured_products", "broadcaster_enabled", "low_stock"]
-            values = {key: _setting(service, key) for key in keys}
-            values.update({"profit_margin": service["get_default_margin"](),
-                           "usd_ngn_rate": service["get_usd_ngn_rate"](),
-                           "bachs_enabled": "1" if service["is_bachs_enabled"]() else "0",
-                           "bachs_base_url": service["get_bachs_base_url"](service["get_bachs_key"]()),
-                           "bachs_currency": service["get_bachs_currency"](),
-                           "bachs_callback_url": _setting(service, "bachs_callback_url", service.get("BACHS_CALLBACK_URL", "")),
-                           "fsub_channels": ",".join(service["get_fsub_channels"]()),
-                           "fsub_enabled": "1" if service["is_fsub_enabled"]() else "0",
-                           "broadcaster_enabled": _setting(service, "broadcaster_enabled", "1"),
-                           "fulfillment_mode": _setting(service, "fulfillment_mode", "auto")})
-            values["low_stock"] = int(service["LOW_STOCK"])
-            values["bankAccounts"] = service["get_bank_accounts"]()
-            values["bachsConfigured"] = service["is_bachs_configured"]()
-            values["bachsApiKeyMasked"] = "••••••••" if service["get_bachs_key"]() else ""
-            values["exchangeRate"] = service["get_usd_ngn_rate"]()
-            values["categories"] = [dict(x) for x in service["db"].execute("SELECT key,name,icon,sort_order FROM categories ORDER BY sort_order,rowid").fetchall()]
-            values["featuredProducts"] = service["get_featured_product_ids"]()
-            values.update({"binancePayId": service.get("BINANCE_PAY_ID", ""),
-                           "cryptoUsdtTrc20": service.get("CRYPTO_USDT_TRC20", ""),
-                           "cryptoUsdtBep20": service.get("CRYPTO_USDT_BEP20", ""),
-                           "supportUrl": service.get("SUPPORT_URL", ""),
-                           "channelUrl": service.get("CHANNEL_URL", "")})
-            return _json(200, success=True, settings=values)
+            return _json(200, success=True, settings=_admin_settings_snapshot())
         if claims["role"] not in ("admin", "manager"):
             return _json(403, success=False, message="Settings cannot be changed by this account.")
         try:
             body = await req.json()
         except json.JSONDecodeError:
             return _json(400, success=False, message="Invalid request body.")
-        key_map = {"profit_margin": ("profit_margin", int, 0, 500), "usdToNgnRate": ("usd_ngn_rate", int, 1, 100000), "usd_ngn_rate": ("usd_ngn_rate", int, 1, 100000), "bachs_currency": ("bachs_currency", str, 1, 3), "bachs_base_url": ("bachs_base_url", str, 1, 500), "bachs_callback_url": ("bachs_callback_url", str, 0, 1000), "fsub_channels": ("fsub_channels", str, 0, 2000), "fulfillment_mode": ("fulfillment_mode", str, 0, 20), "featured_products": ("featured_products", str, 0, 2000)}
+        key_map = {"profit_margin": ("profit_margin", int, 0, 500), "usdToNgnRate": ("usd_ngn_rate", int, 1, 100000), "usd_ngn_rate": ("usd_ngn_rate", int, 1, 100000), "bachs_currency": ("bachs_currency", str, 1, 3), "bachs_base_url": ("bachs_base_url", str, 1, 500), "bachs_callback_url": ("bachs_callback_url", str, 0, 1000), "fsub_channels": ("fsub_channels", str, 0, 2000), "fulfillment_mode": ("fulfillment_mode", str, 0, 20), "crawler_interval_minutes": ("crawler_interval_minutes", int, 5, 1440)}
         try:
             for key, value in body.items():
                 if key in key_map:
@@ -1094,6 +1292,11 @@ def register_web_routes(app, service):
                     if target == "bachs_currency" and converted.upper() not in ("USD", "NGN", "GHS", "KES", "ZAR", "EUR", "GBP"):
                         return _json(422, success=False, message="Unsupported Bachs currency.")
                     service["set_setting"](target, converted.upper() if target == "bachs_currency" else str(converted))
+                elif key == "featured_products":
+                    if isinstance(value, list):
+                        service["set_featured_product_ids"]([int(x) for x in value[:100]])
+                    else:
+                        service["set_setting"]("featured_products", str(value)[:2000])
                 elif key == "bachs_enabled" and isinstance(value, bool):
                     service["set_setting"]("bachs_enabled", "1" if value else "0")
                 elif key == "fsub_enabled" and isinstance(value, bool):
@@ -1102,8 +1305,15 @@ def register_web_routes(app, service):
                     service["set_setting"]("fsub_check_admin", "1" if value else "0")
                 elif key == "broadcaster_enabled" and isinstance(value, bool):
                     service["set_setting"]("broadcaster_enabled", "1" if value else "0")
+                elif key == "auto_crawler_enabled" and isinstance(value, bool):
+                    service["set_setting"]("auto_crawler_enabled", "1" if value else "0")
+                elif key == "clear_bachs_api_key" and value is True:
+                    service["set_setting"]("bachs_api_key", "")
                 elif key == "bachs_api_key" and isinstance(value, str) and len(value) <= 500:
-                    service["set_setting"]("bachs_api_key", value.strip())
+                    cleaned_key = value.strip()
+                    # Keep the stored key intact when the password input is submitted blank.
+                    if cleaned_key:
+                        service["set_setting"]("bachs_api_key", cleaned_key)
                 elif key in ("binance_pay_id", "crypto_usdt_trc20", "crypto_usdt_bep20", "support_url", "channel_url") and isinstance(value, str):
                     target = key
                     cleaned = value.strip()[:1000]
@@ -1128,7 +1338,7 @@ def register_web_routes(app, service):
         except (TypeError, ValueError):
             return _json(422, success=False, message="Settings are invalid.")
         _log(service, claims["sub"], "Update store settings", ", ".join(k for k in body if "key" not in k.lower()))
-        return await admin_settings(req.clone(method="GET"))
+        return _json(200, success=True, settings=_admin_settings_snapshot())
 
     async def admin_supplier_status(req):
         claims, error = _require_admin(req, "admin", "manager")
@@ -1137,10 +1347,7 @@ def register_web_routes(app, service):
         balances = await service["supplier_registry"].get_all_balances()
         vendors = _supplier_vendor_list(service)
         return _json(200, success=True, vendors=vendors, balance=balances, botDbConnected=True,
-                     settings={"mode": "live", "baseUrl": service["supplier_registry"].get().base_url,
-                               "markupPercent": service["get_default_margin"](),
-                               "usdToNgnRate": service["get_usd_ngn_rate"](),
-                               "lowBalanceThreshold": 0, "autoFulfill": True},
+                     settings=_supplier_settings_payload(service),
                      syncStatus={"lastStatus": "available"})
 
     async def admin_supplier_vendors(req):
@@ -1231,8 +1438,7 @@ def register_web_routes(app, service):
         if error:
             return error
         if req.method == "GET":
-            current = service["supplier_registry"].get()
-            return _json(200, success=True, settings={"mode": "live", "baseUrl": current.base_url, "markupPercent": service["get_default_margin"](), "usdToNgnRate": service["get_usd_ngn_rate"](), "autoFulfill": True})
+            return _json(200, success=True, settings=_supplier_settings_payload(service))
         try:
             body = await req.json()
             if "markupPercent" in body:
@@ -1241,6 +1447,49 @@ def register_web_routes(app, service):
                 service["set_setting"]("profit_margin", str(margin))
             if "usdToNgnRate" in body:
                 service["set_usd_ngn_rate"](int(body["usdToNgnRate"]))
+            if "lowBalanceThreshold" in body:
+                low_bal = float(body["lowBalanceThreshold"])
+                if not 0 <= low_bal <= 1000000: raise ValueError
+                service["set_setting"]("web_low_balance_threshold", str(low_bal))
+            if "autoFulfill" in body:
+                if not isinstance(body["autoFulfill"], bool): raise ValueError
+                service["set_setting"]("fulfillment_mode", "auto" if body["autoFulfill"] else "manual")
+            if "priceTiers" in body:
+                tiers = body["priceTiers"]
+                if not isinstance(tiers, list) or len(tiers) > 30: raise ValueError
+                clean_tiers = []
+                for idx, tier in enumerate(tiers):
+                    if not isinstance(tier, dict): raise ValueError
+                    t_min = float(tier.get("min", 0))
+                    t_max = float(tier.get("max", 9999))
+                    t_mult = float(tier.get("multiplier", 1.5))
+                    if t_min < 0 or t_max < t_min or not 0.1 <= t_mult <= 50: raise ValueError
+                    clean_tiers.append({
+                        "id": str(tier.get("id") or f"tier_{idx + 1}")[:40],
+                        "label": str(tier.get("label") or f"Tier {idx + 1}").strip()[:80],
+                        "min": round(t_min, 2),
+                        "max": round(t_max, 2),
+                        "multiplier": round(t_mult, 2),
+                    })
+                service["set_setting"]("web_price_tiers", json.dumps(clean_tiers))
+            if "categoryMultipliers" in body:
+                cats = body["categoryMultipliers"]
+                if not isinstance(cats, dict) or len(cats) > 50: raise ValueError
+                clean_cats = {}
+                for k, v in cats.items():
+                    mult = float(v)
+                    if not 0.1 <= mult <= 50: raise ValueError
+                    clean_cats[str(k).strip()[:80]] = round(mult, 2)
+                service["set_setting"]("web_category_multipliers", json.dumps(clean_cats))
+            if "productOverrides" in body:
+                overrides = body["productOverrides"]
+                if not isinstance(overrides, dict) or len(overrides) > 500: raise ValueError
+                clean_overrides = {}
+                for k, v in overrides.items():
+                    mult = float(v)
+                    if not 0.1 <= mult <= 50: raise ValueError
+                    clean_overrides[str(k).strip()[:60]] = round(mult, 2)
+                service["set_setting"]("web_product_overrides", json.dumps(clean_overrides))
             if body.get("baseUrl") or body.get("apiKey"):
                 current = service["supplier_registry"].get("default")
                 base_url = str(body.get("baseUrl") or current.base_url).strip().rstrip("/")
@@ -1258,8 +1507,7 @@ def register_web_routes(app, service):
         except (ValueError, TypeError, json.JSONDecodeError):
             return _json(422, success=False, message="Supplier settings are invalid.")
         _log(service, claims["sub"], "Update supplier settings", "Pricing, exchange rate, or default supplier")
-        current = service["supplier_registry"].get()
-        return _json(200, success=True, settings={"mode": "live", "baseUrl": current.base_url, "markupPercent": service["get_default_margin"](), "usdToNgnRate": service["get_usd_ngn_rate"](), "autoFulfill": True})
+        return _json(200, success=True, settings=_supplier_settings_payload(service))
 
     async def admin_supplier_apply_multipliers(req):
         claims, error = _require_admin(req, "admin", "manager")
@@ -1317,13 +1565,18 @@ def register_web_routes(app, service):
         _log(service, claims["sub"], "Supplier sync", f"Added {result[0]}, updated {result[1]}, total {result[2]}")
         return _json(200, success=True, sync={"newProductsAdded": result[0], "pricesUpdated": result[1], "totalSupplierProducts": result[2], "errors": result[3], "botDbSynced": True})
 
+    def _list_categories():
+        rows = service["db"].execute(
+            "SELECT key,name,icon,sort_order,COALESCE(guide_text,'') AS guide_text FROM categories ORDER BY sort_order,rowid"
+        ).fetchall()
+        return [{**dict(x), "guideText": x["guide_text"]} for x in rows]
+
     async def admin_categories(req):
         claims, error = _require_admin(req, "admin", "manager")
         if error:
             return error
         if req.method == "GET":
-            rows = service["db"].execute("SELECT key,name,icon,sort_order FROM categories ORDER BY sort_order,rowid").fetchall()
-            return _json(200, success=True, categories=[dict(x) for x in rows])
+            return _json(200, success=True, categories=_list_categories())
         if req.method == "DELETE":
             key = req.query.get("key", "").strip().lower()
             if not key:
@@ -1335,22 +1588,158 @@ def register_web_routes(app, service):
             if linked:
                 return _json(409, success=False, message="Move products to another category before removing this category.")
             service["db"].execute("DELETE FROM categories WHERE key=?", (key,))
+            if "reload_categories" in service and callable(service["reload_categories"]):
+                service["reload_categories"]()
             _log(service, claims["sub"], "Delete category", key)
-            rows = service["db"].execute("SELECT key,name,icon,sort_order FROM categories ORDER BY sort_order,rowid").fetchall()
-            return _json(200, success=True, categories=[dict(x) for x in rows])
+            return _json(200, success=True, categories=_list_categories())
         try:
             body = await req.json()
-            key = str(body.get("key", "")).strip().lower()[:60]
+            key = re.sub(r"[^a-z0-9_-]", "", str(body.get("key", "")).strip().lower().replace(" ", "_"))[:60]
             name = str(body.get("name", "")).strip()[:100]
-            icon = str(body.get("icon", "📦"))[:16]
+            icon = str(body.get("icon", "📦")).strip()[:16] or "📦"
             sort_order = int(body.get("sortOrder", 0))
+            guide_text = str(body.get("guideText", body.get("guide_text", "")) or "").strip()[:2000]
         except (ValueError, TypeError, json.JSONDecodeError):
             return _json(422, success=False, message="Category settings are invalid.")
         if not key or not name:
             return _json(422, success=False, message="Category key and name are required.")
-        service["db"].execute("INSERT INTO categories(key,name,icon,sort_order) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET name=excluded.name,icon=excluded.icon,sort_order=excluded.sort_order", (key, name, icon, sort_order))
+        service["db"].execute(
+            "INSERT INTO categories(key,name,icon,sort_order,guide_text) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(key) DO UPDATE SET name=excluded.name,icon=excluded.icon,sort_order=excluded.sort_order,guide_text=excluded.guide_text",
+            (key, name, icon, sort_order, guide_text or None),
+        )
+        if "reload_categories" in service and callable(service["reload_categories"]):
+            service["reload_categories"]()
         _log(service, claims["sub"], "Save category", key)
-        return _json(200, success=True, categories=[dict(x) for x in service["db"].execute("SELECT key,name,icon,sort_order FROM categories ORDER BY sort_order,rowid").fetchall()])
+        return _json(200, success=True, categories=_list_categories())
+
+    async def admin_emojis(req):
+        claims, error = _require_admin(req, "admin", "manager")
+        if error:
+            return error
+        def _rows():
+            fetched = service["db"].execute(
+                "SELECT key,emoji_id,COALESCE(created,'') AS created FROM custom_emojis ORDER BY key"
+            ).fetchall()
+            return [{"key": r["key"], "emojiId": r["emoji_id"], "created": r["created"]} for r in fetched]
+
+        if req.method == "GET":
+            return _json(200, success=True, emojis=_rows())
+        if req.method == "DELETE":
+            key = req.query.get("key", "").strip().lower()
+            if not key:
+                return _json(422, success=False, message="Emoji key is required.")
+            existing = service["db"].execute("SELECT key FROM custom_emojis WHERE lower(key)=?", (key,)).fetchone()
+            if not existing:
+                return _json(404, success=False, message="Custom emoji not found.")
+            service["db"].execute("DELETE FROM custom_emojis WHERE lower(key)=?", (key,))
+            _log(service, claims["sub"], "Delete custom emoji", key)
+            return _json(200, success=True, emojis=_rows())
+        try:
+            body = await req.json()
+            key = str(body.get("key", "")).strip().lower()
+            emoji_id = str(body.get("emojiId", body.get("emoji_id", ""))).strip()
+            if not re.fullmatch(r"[a-z0-9_-]{1,50}", key) or not emoji_id or len(emoji_id) > 80:
+                raise ValueError
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return _json(422, success=False, message="Provide a valid emoji key (letters, numbers, _ or -) and emoji ID.")
+        service["db"].execute(
+            "INSERT INTO custom_emojis(key,emoji_id) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET emoji_id=excluded.emoji_id",
+            (key, emoji_id),
+        )
+        _log(service, claims["sub"], "Save custom emoji", key)
+        return _json(200, success=True, emojis=_rows())
+
+    def _normalize_bulk_payload(body):
+        if isinstance(body.get("spec"), str) and body["spec"].strip():
+            parser = service["parse_bulk_tiers_spec"] if "parse_bulk_tiers_spec" in service else None
+            if parser:
+                return parser(body["spec"].strip())
+        tiers = body.get("tiers")
+        if not isinstance(tiers, list):
+            raise ValueError("Provide a bulk tiers list or spec string.")
+        cleaned = []
+        for item in tiers[:20]:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid tier entry.")
+            min_qty = int(item.get("minQty", item.get("min_qty", 0)))
+            t_type = str(item.get("type", "fixed")).strip().lower()
+            val = float(item.get("value", 0))
+            if not 2 <= min_qty <= 1000 or t_type not in ("fixed", "percent"):
+                raise ValueError("Invalid tier threshold or type.")
+            if t_type == "percent":
+                if not 0 < val < 100:
+                    raise ValueError("Percent discount must be between 0 and 100.")
+                cleaned.append({"min_qty": min_qty, "type": "percent", "value": round(val, 2)})
+            else:
+                cents = round(val)
+                if cents <= 0 or cents > 1000000:
+                    raise ValueError("Fixed discount cents must be positive.")
+                cleaned.append({"min_qty": min_qty, "type": "fixed", "value": cents})
+        normalizer = service["_normalize_bulk_tiers"] if "_normalize_bulk_tiers" in service else None
+        return normalizer(cleaned) if normalizer else sorted(cleaned, key=lambda t: t["min_qty"])
+
+    def _serialize_bulk_row(row):
+        tiers_fn = service["get_product_bulk_tiers"] if "get_product_bulk_tiers" in service else None
+        effective = tiers_fn(row) if tiers_fn else []
+        raw = row["bulk_tiers"]
+        return {
+            "productId": str(row["id"]),
+            "name": row["name"],
+            "category": row["category"] or "",
+            "priceCents": int(row["price"] or 0),
+            "hasCustomTiers": raw is not None and str(raw).strip() != "",
+            "tiers": [{"minQty": t["min_qty"], "type": t["type"], "value": t["value"]} for t in effective],
+        }
+
+    async def admin_bulk_tiers(req):
+        claims, error = _require_admin(req, "admin", "manager")
+        if error:
+            return error
+        if req.method == "GET":
+            pid_param = req.query.get("productId", "").strip()
+            if pid_param and pid_param.isdigit():
+                rows = service["db"].execute(
+                    "SELECT id,name,category,price,bulk_tiers FROM products WHERE id=? AND COALESCE(delisted,0)=0",
+                    (int(pid_param),),
+                ).fetchall()
+            else:
+                rows = service["db"].execute(
+                    "SELECT id,name,category,price,bulk_tiers FROM products WHERE COALESCE(delisted,0)=0 ORDER BY name"
+                ).fetchall()
+            return _json(200, success=True, items=[_serialize_bulk_row(r) for r in rows])
+        if req.method == "DELETE":
+            pid_param = req.query.get("productId", "").strip()
+            if not pid_param.isdigit():
+                return _json(422, success=False, message="Valid productId is required.")
+            pid = int(pid_param)
+            if not service["db"].execute("SELECT id FROM products WHERE id=?", (pid,)).fetchone():
+                return _json(404, success=False, message="Product not found.")
+            if "set_product_bulk_tiers" in service:
+                service["set_product_bulk_tiers"](pid, None)
+            else:
+                service["db"].execute("UPDATE products SET bulk_tiers=NULL WHERE id=?", (pid,))
+            _log(service, claims["sub"], "Reset bulk tiers", str(pid))
+            row = service["db"].execute("SELECT id,name,category,price,bulk_tiers FROM products WHERE id=?", (pid,)).fetchone()
+            return _json(200, success=True, item=_serialize_bulk_row(row))
+        try:
+            body = await req.json()
+            pid = int(body.get("productId", 0))
+            if pid <= 0:
+                raise ValueError("Valid productId is required.")
+            row = service["db"].execute("SELECT id,name,category,price,bulk_tiers FROM products WHERE id=?", (pid,)).fetchone()
+            if not row:
+                return _json(404, success=False, message="Product not found.")
+            tiers = [] if body.get("disableDefaults") is True else _normalize_bulk_payload(body)
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            return _json(422, success=False, message=str(exc) or "Invalid bulk pricing tiers.")
+        if "set_product_bulk_tiers" in service:
+            service["set_product_bulk_tiers"](pid, tiers)
+        else:
+            service["db"].execute("UPDATE products SET bulk_tiers=? WHERE id=?", (json.dumps(tiers), pid))
+        _log(service, claims["sub"], "Update bulk tiers", f"{pid} ({len(tiers)} tiers)")
+        updated = service["db"].execute("SELECT id,name,category,price,bulk_tiers FROM products WHERE id=?", (pid,)).fetchone()
+        return _json(200, success=True, item=_serialize_bulk_row(updated))
 
     async def admin_featured(req):
         claims, error = _require_admin(req, "admin", "manager")
@@ -1374,9 +1763,11 @@ def register_web_routes(app, service):
         claims, error = _require_admin(req, "admin")
         if error:
             return error
-        if req.method == "GET":
+        def _users_rows():
             rows = service["db"].execute("SELECT username,role,active,created_at FROM web_admins ORDER BY username").fetchall()
-            return _json(200, success=True, users=[dict(x) for x in rows])
+            return [dict(x) for x in rows]
+        if req.method == "GET":
+            return _json(200, success=True, users=_users_rows())
         if req.method == "DELETE":
             username = req.query.get("username", "").strip().lower()
             target = service["db"].execute("SELECT role,active FROM web_admins WHERE lower(username)=?", (username,)).fetchone()
@@ -1388,8 +1779,7 @@ def register_web_routes(app, service):
                 return _json(409, success=False, message="The last active administrator cannot be disabled.")
             service["db"].execute("UPDATE web_admins SET active=0 WHERE lower(username)=?", (username,))
             _log(service, claims["sub"], "Disable web administrator", username)
-            rows = service["db"].execute("SELECT username,role,active,created_at FROM web_admins ORDER BY username").fetchall()
-            return _json(200, success=True, users=[dict(x) for x in rows])
+            return _json(200, success=True, users=_users_rows())
         try:
             body = await req.json()
             username = str(body.get("username", "")).strip().lower()[:254]
@@ -1401,7 +1791,7 @@ def register_web_routes(app, service):
             return _json(422, success=False, message="Use a valid email, a password of at least 12 characters, and an allowed role.")
         service["db"].execute("INSERT INTO web_admins(username,password_hash,role,active,created_at) VALUES(?,?,?,?,?) ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,role=excluded.role,active=1", (username, _password_hash(password), role, 1, datetime.now(timezone.utc).isoformat()))
         _log(service, claims["sub"], "Save web admin", f"{username} ({role})")
-        return await admin_users(req.clone(method="GET"))
+        return _json(200, success=True, users=_users_rows())
 
     async def admin_export(req):
         claims, error = _require_admin(req, "admin", "manager")
@@ -1416,7 +1806,7 @@ def register_web_routes(app, service):
             filename = "creditlog-backup.db"
             content_type = "application/octet-stream"
         elif kind == "products.csv":
-            rows = service["db"].execute("SELECT id,name,description,price,active,category,supplier,supplier_product_id,supplier_stock FROM products ORDER BY id").fetchall()
+            rows = service["db"].execute("SELECT id,name,description,price,active,category,supplier,supplier_product_id,supplier_stock FROM products WHERE COALESCE(delisted, 0)=0 ORDER BY id").fetchall()
             output = io.StringIO()
             writer = csv.writer(output)
             writer.writerow(["id", "name", "description", "price_cents", "active", "category", "supplier", "supplier_product_id", "supplier_stock"])
@@ -1454,6 +1844,8 @@ def register_web_routes(app, service):
     app.router.add_route("*", "/api/admin/settings", admin_settings)
     app.router.add_route("*", "/api/admin/categories", admin_categories)
     app.router.add_route("*", "/api/admin/featured", admin_featured)
+    app.router.add_route("*", "/api/admin/emojis", admin_emojis)
+    app.router.add_route("*", "/api/admin/bulk-tiers", admin_bulk_tiers)
     app.router.add_route("*", "/api/admin/users", admin_users)
     app.router.add_get(r"/api/admin/export/{kind:backup|products\.csv|orders\.csv}", admin_export)
     app.router.add_get("/api/admin/reseller/status", admin_supplier_status)
@@ -1468,11 +1860,14 @@ def register_web_routes(app, service):
     app.router.add_get("/api/admin/reseller/sync/status", admin_supplier_sync_status)
     app.router.add_post("/api/admin/reseller/test-order", admin_supplier_test_order)
     app.router.add_post("/api/admin/clear-cache", admin_clear_cache)
+    app.router.add_post("/api/admin/upload-logo", admin_upload_logo)
 
     app.router.add_get("/api/products", products)
     app.router.add_get("/api/products/{product_id}", product_detail)
     app.router.add_post("/api/orders/quote", quote)
     app.router.add_post("/api/orders/create", create_order)
+    app.router.add_post("/api/inventory/reserve", inventory_reserve)
+    app.router.add_post("/api/inventory/release", inventory_release)
     app.router.add_get("/api/orders/track", track_order)
     app.router.add_post("/api/orders/{order_id}/payment-reference", submit_payment_reference)
     app.router.add_post("/api/payment/verify", payment_verify)
@@ -1480,5 +1875,6 @@ def register_web_routes(app, service):
     app.router.add_post("/api/admin/login", login)
     app.router.add_get("/api/admin/inventory", admin_inventory)
     app.router.add_get("/api/admin/orders", admin_orders)
+    app.router.add_get("/api/admin/supplier/orders", admin_supplier_orders)
     app.router.add_get("/api/admin/logs", admin_logs)
 

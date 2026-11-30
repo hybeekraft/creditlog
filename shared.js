@@ -250,9 +250,9 @@ function updateCurrencyUI() {
 
 function mountGlobalCurrencyToggle() {
   // Add currency button to header if missing
-  const target = document.querySelector('.site-header .header-actions') || 
-                 document.querySelector('.product-top-bar .top-bar-right') || 
-                 document.querySelector('.checkout-top-bar');
+  const target = document.querySelector('.site-header .header-actions') ||
+    document.querySelector('.product-top-bar .top-bar-right') ||
+    document.querySelector('.checkout-top-bar');
   if (target && !target.querySelector('.currency-toggle-btn') && !target.querySelector('.currency-dropdown-wrap') && !target.querySelector('.currency-toggle-capsule')) {
     const temp = document.createElement('div');
     temp.innerHTML = getCurrencyToggleHTML().trim();
@@ -1152,379 +1152,380 @@ var BRAND_ICON_REGISTRY = [
     "textColor": "#FFFFFF",
     "viewBox": "0 0 24 24",
     "svgHtml": "<path d='M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm3-3c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z' fill='#FFFFFF'/>"
-  },
+  }
+  ,
   {
-      "id": "airtable",
-      "match": [
-          "airtable"
-      ],
-      "name": "Airtable",
-      "color": "#18BFFF",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(24, 191, 255, 0.22)",
-      "shadow": "rgba(24, 191, 255, 0.25)",
-      "imgSrc": "assets/icons/airtable.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 48 48"
+    "id": "airtable",
+    "match": [
+      "airtable"
+    ],
+    "name": "Airtable",
+    "color": "#18BFFF",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(24, 191, 255, 0.22)",
+    "shadow": "rgba(24, 191, 255, 0.25)",
+    "imgSrc": "assets/icons/airtable.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 48 48"
   },
   {
-      "id": "elevenreader",
-      "match": [
-          "elevenreader",
-          "eleven reader"
-      ],
-      "name": "ElevenReader",
-      "color": "#000000",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(0, 0, 0, 0.15)",
-      "shadow": "rgba(0, 0, 0, 0.2)",
-      "imgSrc": "assets/icons/elevenreader.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 256 256"
+    "id": "elevenreader",
+    "match": [
+      "elevenreader",
+      "eleven reader"
+    ],
+    "name": "ElevenReader",
+    "color": "#000000",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(0, 0, 0, 0.15)",
+    "shadow": "rgba(0, 0, 0, 0.2)",
+    "imgSrc": "assets/icons/elevenreader.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 256 256"
   },
   {
-      "id": "flux",
-      "match": [
-          "flux",
-          "flux ai"
-      ],
-      "name": "Flux",
-      "color": "#000000",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(0, 0, 0, 0.15)",
-      "shadow": "rgba(0, 0, 0, 0.2)",
-      "imgSrc": "assets/icons/flux.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 256 256"
+    "id": "flux",
+    "match": [
+      "flux",
+      "flux ai"
+    ],
+    "name": "Flux",
+    "color": "#000000",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(0, 0, 0, 0.15)",
+    "shadow": "rgba(0, 0, 0, 0.2)",
+    "imgSrc": "assets/icons/flux.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 256 256"
   },
   {
-      "id": "framer",
-      "match": [
-          "framer"
-      ],
-      "name": "Framer",
-      "color": "#0055FF",
-      "bg": "#0055FF",
-      "border": "1px solid rgba(0, 85, 255, 0.3)",
-      "shadow": "rgba(0, 85, 255, 0.35)",
-      "imgSrc": "assets/icons/framer.svg",
-      "imgFull": true,
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 180 180"
+    "id": "framer",
+    "match": [
+      "framer"
+    ],
+    "name": "Framer",
+    "color": "#0055FF",
+    "bg": "#0055FF",
+    "border": "1px solid rgba(0, 85, 255, 0.3)",
+    "shadow": "rgba(0, 85, 255, 0.35)",
+    "imgSrc": "assets/icons/framer.svg",
+    "imgFull": true,
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 180 180"
   },
   {
-      "id": "freepik",
-      "match": [
-          "freepik"
-      ],
-      "name": "Freepik",
-      "color": "#0D47A1",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(13, 71, 161, 0.2)",
-      "shadow": "rgba(13, 71, 161, 0.25)",
-      "imgSrc": "assets/icons/freepik.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 180 180"
+    "id": "freepik",
+    "match": [
+      "freepik"
+    ],
+    "name": "Freepik",
+    "color": "#0D47A1",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(13, 71, 161, 0.2)",
+    "shadow": "rgba(13, 71, 161, 0.25)",
+    "imgSrc": "assets/icons/freepik.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 180 180"
   },
   {
-      "id": "google",
-      "match": [
-          "google"
-      ],
-      "name": "Google",
-      "color": "#4285F4",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(66, 133, 244, 0.2)",
-      "shadow": "rgba(66, 133, 244, 0.25)",
-      "imgSrc": "assets/icons/google.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 32 32"
+    "id": "google",
+    "match": [
+      "google"
+    ],
+    "name": "Google",
+    "color": "#4285F4",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(66, 133, 244, 0.2)",
+    "shadow": "rgba(66, 133, 244, 0.25)",
+    "imgSrc": "assets/icons/google.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 32 32"
   },
   {
-      "id": "grammarly",
-      "match": [
-          "grammarly"
-      ],
-      "name": "Grammarly",
-      "color": "#15C39A",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(21, 195, 154, 0.25)",
-      "shadow": "rgba(21, 195, 154, 0.3)",
-      "imgSrc": "assets/icons/grammarly.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 48 48"
+    "id": "grammarly",
+    "match": [
+      "grammarly"
+    ],
+    "name": "Grammarly",
+    "color": "#15C39A",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(21, 195, 154, 0.25)",
+    "shadow": "rgba(21, 195, 154, 0.3)",
+    "imgSrc": "assets/icons/grammarly.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 48 48"
   },
   {
-      "id": "heygen",
-      "match": [
-          "heygen"
-      ],
-      "name": "HeyGen",
-      "color": "#6366F1",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(99, 102, 241, 0.25)",
-      "shadow": "rgba(99, 102, 241, 0.3)",
-      "imgSrc": "assets/icons/heygen.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 48 48"
+    "id": "heygen",
+    "match": [
+      "heygen"
+    ],
+    "name": "HeyGen",
+    "color": "#6366F1",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(99, 102, 241, 0.25)",
+    "shadow": "rgba(99, 102, 241, 0.3)",
+    "imgSrc": "assets/icons/heygen.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 48 48"
   },
   {
-      "id": "higgsfield",
-      "match": [
-          "higgsfield"
-      ],
-      "name": "Higgsfield",
-      "color": "#111827",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(0, 0, 0, 0.15)",
-      "shadow": "rgba(0, 0, 0, 0.2)",
-      "imgSrc": "assets/icons/higgsfield.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 48 48"
+    "id": "higgsfield",
+    "match": [
+      "higgsfield"
+    ],
+    "name": "Higgsfield",
+    "color": "#111827",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(0, 0, 0, 0.15)",
+    "shadow": "rgba(0, 0, 0, 0.2)",
+    "imgSrc": "assets/icons/higgsfield.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 48 48"
   },
   {
-      "id": "icloud",
-      "match": [
-          "icloud"
-      ],
-      "name": "iCloud",
-      "color": "#3699FF",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(54, 153, 255, 0.2)",
-      "shadow": "rgba(54, 153, 255, 0.25)",
-      "imgSrc": "assets/icons/icloud.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 180 180"
+    "id": "icloud",
+    "match": [
+      "icloud"
+    ],
+    "name": "iCloud",
+    "color": "#3699FF",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(54, 153, 255, 0.2)",
+    "shadow": "rgba(54, 153, 255, 0.25)",
+    "imgSrc": "assets/icons/icloud.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 180 180"
   },
   {
-      "id": "ipvanish",
-      "match": [
-          "ipvanish"
-      ],
-      "name": "IPVanish",
-      "color": "#7CB342",
-      "bg": "linear-gradient(135deg, #1C242B, #0E1216)",
-      "border": "1px solid rgba(124, 179, 66, 0.3)",
-      "shadow": "rgba(124, 179, 66, 0.35)",
-      "imgSrc": "assets/icons/ipvanish.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 192 192"
+    "id": "ipvanish",
+    "match": [
+      "ipvanish"
+    ],
+    "name": "IPVanish",
+    "color": "#7CB342",
+    "bg": "linear-gradient(135deg, #1C242B, #0E1216)",
+    "border": "1px solid rgba(124, 179, 66, 0.3)",
+    "shadow": "rgba(124, 179, 66, 0.35)",
+    "imgSrc": "assets/icons/ipvanish.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 192 192"
   },
   {
-      "id": "kiro",
-      "match": [
-          "kiro"
-      ],
-      "name": "Kiro",
-      "color": "#6366F1",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(99, 102, 241, 0.2)",
-      "shadow": "rgba(99, 102, 241, 0.25)",
-      "imgSrc": "assets/icons/kiro.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 256 256"
+    "id": "kiro",
+    "match": [
+      "kiro"
+    ],
+    "name": "Kiro",
+    "color": "#6366F1",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(99, 102, 241, 0.2)",
+    "shadow": "rgba(99, 102, 241, 0.25)",
+    "imgSrc": "assets/icons/kiro.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 256 256"
   },
   {
-      "id": "krea",
-      "match": [
-          "krea",
-          "krea ai",
-          "kreaai"
-      ],
-      "name": "KREA",
-      "color": "#000000",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(0, 0, 0, 0.15)",
-      "shadow": "rgba(0, 0, 0, 0.2)",
-      "imgSrc": "assets/icons/krea.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 64 64"
+    "id": "krea",
+    "match": [
+      "krea",
+      "krea ai",
+      "kreaai"
+    ],
+    "name": "KREA",
+    "color": "#000000",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(0, 0, 0, 0.15)",
+    "shadow": "rgba(0, 0, 0, 0.2)",
+    "imgSrc": "assets/icons/krea.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 64 64"
   },
   {
-      "id": "manus",
-      "match": [
-          "manus"
-      ],
-      "name": "Manus",
-      "color": "#111827",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(0, 0, 0, 0.15)",
-      "shadow": "rgba(0, 0, 0, 0.2)",
-      "imgSrc": "assets/icons/manus.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 256 256"
+    "id": "manus",
+    "match": [
+      "manus"
+    ],
+    "name": "Manus",
+    "color": "#111827",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(0, 0, 0, 0.15)",
+    "shadow": "rgba(0, 0, 0, 0.2)",
+    "imgSrc": "assets/icons/manus.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 256 256"
   },
   {
-      "id": "muse",
-      "match": [
-          "muse",
-          "muse ai",
-          "muse_ai"
-      ],
-      "name": "Muse",
-      "color": "#6366F1",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(99, 102, 241, 0.2)",
-      "shadow": "rgba(99, 102, 241, 0.25)",
-      "imgSrc": "assets/icons/muse_ai.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 128 128"
+    "id": "muse",
+    "match": [
+      "muse",
+      "muse ai",
+      "muse_ai"
+    ],
+    "name": "Muse",
+    "color": "#6366F1",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(99, 102, 241, 0.2)",
+    "shadow": "rgba(99, 102, 241, 0.25)",
+    "imgSrc": "assets/icons/muse_ai.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 128 128"
   },
   {
-      "id": "n8n",
-      "match": [
-          "n8n"
-      ],
-      "name": "N8N",
-      "color": "#EA4B71",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(234, 75, 113, 0.25)",
-      "shadow": "rgba(234, 75, 113, 0.3)",
-      "imgSrc": "assets/icons/n8n.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 48 48"
+    "id": "n8n",
+    "match": [
+      "n8n"
+    ],
+    "name": "N8N",
+    "color": "#EA4B71",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(234, 75, 113, 0.25)",
+    "shadow": "rgba(234, 75, 113, 0.3)",
+    "imgSrc": "assets/icons/n8n.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 48 48"
   },
   {
-      "id": "openart",
-      "match": [
-          "openart",
-          "open art"
-      ],
-      "name": "OpenArt",
-      "color": "#7C3AED",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(124, 58, 237, 0.25)",
-      "shadow": "rgba(124, 58, 237, 0.3)",
-      "imgSrc": "assets/icons/openart.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 192 192"
+    "id": "openart",
+    "match": [
+      "openart",
+      "open art"
+    ],
+    "name": "OpenArt",
+    "color": "#7C3AED",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(124, 58, 237, 0.25)",
+    "shadow": "rgba(124, 58, 237, 0.3)",
+    "imgSrc": "assets/icons/openart.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 192 192"
   },
   {
-      "id": "perplexity",
-      "match": [
-          "perplexity"
-      ],
-      "name": "Perplexity",
-      "color": "#20B2AA",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(32, 178, 170, 0.25)",
-      "shadow": "rgba(32, 178, 170, 0.3)",
-      "imgSrc": "assets/icons/perplexity.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 256 256"
+    "id": "perplexity",
+    "match": [
+      "perplexity"
+    ],
+    "name": "Perplexity",
+    "color": "#20B2AA",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(32, 178, 170, 0.25)",
+    "shadow": "rgba(32, 178, 170, 0.3)",
+    "imgSrc": "assets/icons/perplexity.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 256 256"
   },
   {
-      "id": "pixverse",
-      "match": [
-          "pixverse"
-      ],
-      "name": "Pixverse",
-      "color": "#7C3AED",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(124, 58, 237, 0.25)",
-      "shadow": "rgba(124, 58, 237, 0.3)",
-      "imgSrc": "assets/icons/pixverse.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 256 256"
+    "id": "pixverse",
+    "match": [
+      "pixverse"
+    ],
+    "name": "Pixverse",
+    "color": "#7C3AED",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(124, 58, 237, 0.25)",
+    "shadow": "rgba(124, 58, 237, 0.3)",
+    "imgSrc": "assets/icons/pixverse.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 256 256"
   },
   {
-      "id": "quizlet",
-      "match": [
-          "quizlet"
-      ],
-      "name": "Quizlet",
-      "color": "#3CCF94",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(60, 207, 148, 0.25)",
-      "shadow": "rgba(60, 207, 148, 0.3)",
-      "imgSrc": "assets/icons/quizlet.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 180 181"
+    "id": "quizlet",
+    "match": [
+      "quizlet"
+    ],
+    "name": "Quizlet",
+    "color": "#3CCF94",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(60, 207, 148, 0.25)",
+    "shadow": "rgba(60, 207, 148, 0.3)",
+    "imgSrc": "assets/icons/quizlet.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 180 181"
   },
   {
-      "id": "seedance",
-      "match": [
-          "seedance"
-      ],
-      "name": "Seedance",
-      "color": "#10B981",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(16, 185, 129, 0.25)",
-      "shadow": "rgba(16, 185, 129, 0.3)",
-      "imgSrc": "assets/icons/seedance.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 48 48"
+    "id": "seedance",
+    "match": [
+      "seedance"
+    ],
+    "name": "Seedance",
+    "color": "#10B981",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(16, 185, 129, 0.25)",
+    "shadow": "rgba(16, 185, 129, 0.3)",
+    "imgSrc": "assets/icons/seedance.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 48 48"
   },
   {
-      "id": "shield_vpn",
-      "match": [
-          "hotspot shield",
-          "hotspot",
-          "shield vpn",
-          "shield_vpn"
-      ],
-      "name": "Hotspot Shield",
-      "color": "#0084FF",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(0, 132, 255, 0.25)",
-      "shadow": "rgba(0, 132, 255, 0.3)",
-      "imgSrc": "assets/icons/shield_vpn.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 96 96"
+    "id": "shield_vpn",
+    "match": [
+      "hotspot shield",
+      "hotspot",
+      "shield vpn",
+      "shield_vpn"
+    ],
+    "name": "Hotspot Shield",
+    "color": "#0084FF",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(0, 132, 255, 0.25)",
+    "shadow": "rgba(0, 132, 255, 0.3)",
+    "imgSrc": "assets/icons/shield_vpn.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 96 96"
   },
   {
-      "id": "veo",
-      "match": [
-          "veo",
-          "veo ultra",
-          "google veo"
-      ],
-      "name": "Veo",
-      "color": "#1A73E8",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(26, 115, 232, 0.25)",
-      "shadow": "rgba(26, 115, 232, 0.3)",
-      "imgSrc": "assets/icons/veo.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 192 192"
+    "id": "veo",
+    "match": [
+      "veo",
+      "veo ultra",
+      "google veo"
+    ],
+    "name": "Veo",
+    "color": "#1A73E8",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(26, 115, 232, 0.25)",
+    "shadow": "rgba(26, 115, 232, 0.3)",
+    "imgSrc": "assets/icons/veo.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 192 192"
   },
   {
-      "id": "vidiq",
-      "match": [
-          "vidiq"
-      ],
-      "name": "Vidiq",
-      "color": "#00B4D8",
-      "bg": "#FFFFFF",
-      "border": "1px solid rgba(0, 180, 216, 0.25)",
-      "shadow": "rgba(0, 180, 216, 0.3)",
-      "imgSrc": "assets/icons/vidiq.svg",
-      "iconSize": 28,
-      "heroIconSize": 42,
-      "viewBox": "0 0 180 180"
+    "id": "vidiq",
+    "match": [
+      "vidiq"
+    ],
+    "name": "Vidiq",
+    "color": "#00B4D8",
+    "bg": "#FFFFFF",
+    "border": "1px solid rgba(0, 180, 216, 0.25)",
+    "shadow": "rgba(0, 180, 216, 0.3)",
+    "imgSrc": "assets/icons/vidiq.svg",
+    "iconSize": 28,
+    "heroIconSize": 42,
+    "viewBox": "0 0 180 180"
   }
 ];
 
@@ -2531,7 +2532,7 @@ function initAdminMobileNav() {
   const toggleBtn = document.getElementById('dashMobileToggle') || sidebar.querySelector('.dash-mobile-toggle');
   if (!toggleBtn) return;
 
-  toggleBtn.onclick = function(e) {
+  toggleBtn.onclick = function (e) {
     e.stopPropagation();
     const isOpen = sidebar.classList.toggle('menu-open');
     toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
@@ -2560,7 +2561,7 @@ function initAdminMobileNav() {
   });
 
   // Close sidebar on click outside
-  document.addEventListener('click', function(e) {
+  document.addEventListener('click', function (e) {
     if (window.innerWidth < 768 && sidebar.classList.contains('menu-open')) {
       if (!sidebar.contains(e.target)) {
         sidebar.classList.remove('menu-open');
@@ -2578,11 +2579,11 @@ function initAdminMobileNav() {
 
 // Clear client and server cache
 if (typeof window !== 'undefined') {
-  window.clearSystemCache = async function(silent = false) {
+  window.clearSystemCache = async function (silent = false) {
     try {
       sessionStorage.clear();
       const adminToken = localStorage.getItem('creditlog_admin_token') || '';
-      
+
       // Clear local storage except auth tokens
       const keysToPurge = [];
       for (let i = 0; i < localStorage.length; i++) {
