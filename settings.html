@@ -249,10 +249,22 @@
             </svg>
             <span>Supplier Catalog &amp; Tests</span>
           </button>
-          <button type="button" class="settings-rail-btn" id="tabBtnPayments" onclick="switchSettingsTab('payments')"><span>Store &amp; payments</span></button>
-          <button type="button" class="settings-rail-btn" id="tabBtnAutomation" onclick="switchSettingsTab('automation')"><span>Bot automation</span></button>
-          <button type="button" class="settings-rail-btn" id="tabBtnMerchandising" onclick="switchSettingsTab('merchandising')"><span>Merchandising</span></button>
-          <button type="button" class="settings-rail-btn" id="tabBtnAccess" onclick="switchSettingsTab('access')"><span>Access &amp; data</span></button>
+          <button type="button" class="settings-rail-btn" id="tabBtnPayments" onclick="switchSettingsTab('payments')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            <span>Store &amp; payments</span>
+          </button>
+          <button type="button" class="settings-rail-btn" id="tabBtnAutomation" onclick="switchSettingsTab('automation')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Bot automation</span>
+          </button>
+          <button type="button" class="settings-rail-btn" id="tabBtnMerchandising" onclick="switchSettingsTab('merchandising')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+            <span>Merchandising</span>
+          </button>
+          <button type="button" class="settings-rail-btn" id="tabBtnAccess" onclick="switchSettingsTab('access')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Access &amp; data</span>
+          </button>
         </aside>
 
         <div class="settings-stage">
@@ -1019,7 +1031,8 @@
     }
     function renderBankRows(accounts) {
       const root = document.getElementById('opsBankRows'); if (!root) return;
-      root.innerHTML = (accounts.length ? accounts : [{}]).map((a, i) => `<div class="ops-bank-row"><input class="settings-input ops-bank-name" value="${escapeHtml(a.bank_name || a.bankName || '')}" placeholder="Bank name"><input class="settings-input ops-bank-number" value="${escapeHtml(a.account_number || a.accountNumber || '')}" placeholder="Account number"><input class="settings-input ops-bank-holder" value="${escapeHtml(a.account_name || a.accountName || '')}" placeholder="Account name"><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" onclick="this.closest('.ops-bank-row').remove()" aria-label="Remove bank account">Remove</button></div>`).join('');
+      // Don't render a ghost row when there are no accounts
+      root.innerHTML = (accounts || []).map(a => `<div class="ops-bank-row"><input class="settings-input ops-bank-name" value="${escapeHtml(a.bank_name || a.bankName || '')}" placeholder="Bank name"><input class="settings-input ops-bank-number" value="${escapeHtml(a.account_number || a.accountNumber || '')}" placeholder="Account number"><input class="settings-input ops-bank-holder" value="${escapeHtml(a.account_name || a.accountName || '')}" placeholder="Account name"><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" onclick="this.closest('.ops-bank-row').remove()" aria-label="Remove bank account">Remove</button></div>`).join('');
     }
     function addBankRow() { const root = document.getElementById('opsBankRows'); root.insertAdjacentHTML('beforeend', '<div class="ops-bank-row"><input class="settings-input ops-bank-name" placeholder="Bank name"><input class="settings-input ops-bank-number" placeholder="Account number"><input class="settings-input ops-bank-holder" placeholder="Account name"><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" onclick="this.closest(\'.ops-bank-row\').remove()">Remove</button></div>'); }
     async function saveOperationalSettings() {
