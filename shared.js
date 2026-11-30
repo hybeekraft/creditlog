@@ -2577,6 +2577,22 @@ function initAdminMobileNav() {
   });
 }
 
+function mountAdminDashboardLink() {
+  if (typeof document === 'undefined' || !document.querySelector('.dashboard-layout.admin-layout')) return;
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  if (path === '/admin' || path === '/admin.html' || path === '/admin-dashboard.html') return;
+  const header = document.querySelector('.admin-layout .dash-top-bar');
+  if (!header || header.querySelector('.admin-home-link')) return;
+  const profile = header.querySelector('.desktop-profile-wrapper');
+  const link = document.createElement('a');
+  link.className = 'admin-home-link';
+  link.href = '/admin';
+  link.textContent = 'Admin dashboard';
+  link.setAttribute('aria-label', 'Return to admin dashboard');
+  if (profile?.parentElement) profile.parentElement.insertBefore(link, profile);
+  else header.insertBefore(link, header.firstChild);
+}
+
 // Clear client and server cache
 if (typeof window !== 'undefined') {
   window.clearSystemCache = async function (silent = false) {
@@ -2911,12 +2927,14 @@ if (typeof document !== 'undefined') {
     initCardSpotlights();
     initAdminMobileNav();
     initAdminProfileDropdown();
+    mountAdminDashboardLink();
     syncAdminShellIdentity();
   });
 
   // Run immediately if DOM is already ready
   if (document.readyState === 'interactive' || document.readyState === 'complete') {
     initAdminProfileDropdown();
+    mountAdminDashboardLink();
     syncAdminShellIdentity();
   }
 }
