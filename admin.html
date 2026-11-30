@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CreditLog — Admin Analytics Dashboard</title>
+  <title>CreditLog — Admin Dashboard</title>
   <meta name="description" content="Store performance metrics, sales overview chart, and order operations.">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23D04515'><path d='M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z'/></svg>">
 </head>
 <body>
-  <div class="dashboard-layout admin-layout">
+  <div class="dashboard-layout admin-layout admin-hub-layout">
     <!-- Admin Sidebar -->
     <aside class="dash-sidebar admin-sidebar" id="dashSidebar">
       <div class="dash-sidebar-header">
@@ -107,8 +107,8 @@
     <main class="dash-main-area">
       <header class="dash-top-bar">
         <div>
-          <h1 class="welcome-heading">Store Overview</h1>
-          <p class="welcome-sub">Store performance, fulfillment status, and platform telemetry.</p>
+          <h1 class="welcome-heading">Admin dashboard</h1>
+          <p class="welcome-sub">Manage your store, operations and account settings.</p>
         </div>
         <div style="display: flex; align-items: center; gap: 12px;">
           <!-- Profile menu -->
@@ -145,6 +145,23 @@
           </div>
         </div>
       </header>
+      <section class="admin-hub" aria-label="Admin dashboard sections">
+        <div class="admin-hub-title"><span class="hub-icon" aria-hidden="true">▦</span><strong>Admin dashboard</strong></div>
+        <a class="admin-hub-row" href="inventory.html"><span class="hub-icon" aria-hidden="true">◇</span><span><strong>Product management</strong><small>Add, edit, delete, enable and disable products. Manage descriptions, prices, options and supplier information.</small></span></a>
+        <a class="admin-hub-row" href="inventory.html"><span class="hub-icon" aria-hidden="true">▤</span><span><strong>Inventory and stock</strong><small>Manage available quantities, stock deductions, out-of-stock status and stock updates.</small></span></a>
+        <a class="admin-hub-row" href="orders.html"><span class="hub-icon" aria-hidden="true">▢</span><span><strong>Order management</strong><small>View orders, payment status, customer information, delivery status and order history.</small></span></a>
+        <a class="admin-hub-row" href="orders.html"><span class="hub-icon" aria-hidden="true">↗</span><span><strong>Delivery management</strong><small>Manage delivery modes, instructions and delivery status. Configure product delivery details in inventory.</small></span></a>
+        <a class="admin-hub-row" href="customers.html"><span class="hub-icon" aria-hidden="true">♙</span><span><strong>Customer management</strong><small>View customer records and order history without requiring customer accounts.</small></span></a>
+        <a class="admin-hub-row" href="orders.html"><span class="hub-icon" aria-hidden="true">▣</span><span><strong>Payments and transactions</strong><small>Review payment records and order verification, and manage supported refunds.</small></span></a>
+        <a class="admin-hub-row" href="settings.html?tab=catalog"><span class="hub-icon" aria-hidden="true">⌁</span><span><strong>Supplier integration</strong><small>Configure supplier APIs, synchronize products, and review supplier status and orders.</small></span></a>
+        <a class="admin-hub-row" href="settings.html"><span class="hub-icon" aria-hidden="true">⚙</span><span><strong>System settings</strong><small>Manage the available store and Telegram bot settings.</small></span></a>
+        <button class="admin-hub-row" type="button" aria-expanded="false" aria-controls="adminAnalytics" onclick="toggleAdminAnalytics(this)"><span class="hub-icon" aria-hidden="true">⌁</span><span><strong>Reports and analytics</strong><small>Sales, revenue, orders, stock movement, product performance and transaction reports.</small></span></button>
+        <div class="admin-hub-row admin-hub-row-static" aria-disabled="true"><span class="hub-icon" aria-hidden="true">♧</span><span><strong>Notifications</strong><small>No standalone notification settings are exposed by the current Telegram admin.</small></span></div>
+        <a class="admin-hub-row" href="settings.html?tab=access"><span class="hub-icon" aria-hidden="true">◇</span><span><strong>Admin permissions</strong><small>Manage administrator access, roles and account activity.</small></span></a>
+        <a class="admin-hub-row" href="activity-logs.html"><span class="hub-icon" aria-hidden="true">▤</span><span><strong>Logs and monitoring</strong><small>Review administrative activity and available order and supplier logs.</small></span></a>
+      </section>
+      <details id="adminAnalytics" class="admin-analytics-details">
+        <summary>Store performance and analytics</summary>
       <!-- KPI cards -->
       <div class="admin-kpi-grid">
         <div class="kpi-metric-card">
@@ -323,6 +340,7 @@
           </div>
         </div>
       </div>
+      </details>
     </main>
   </div>
 
@@ -334,7 +352,6 @@
         const el = document.getElementById('adminProfileName');
         if (el) el.textContent = user.name;
       }
-      loadAnalyticsData('7d');
       fetchResellerStatus();
 
       // Check URL parameters for routing
@@ -345,6 +362,16 @@
         window.location.href = 'settings.html';
       }
     });
+
+    function toggleAdminAnalytics(button) {
+      const panel = document.getElementById('adminAnalytics');
+      panel.open = !panel.open;
+      button.setAttribute('aria-expanded', String(panel.open));
+      if (panel.open) {
+        loadAnalyticsData(document.getElementById('chartTimeframeSelect')?.value || '7d');
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
 
     // Sales analytics and chart
     let currentAnalyticsData = null;

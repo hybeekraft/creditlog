@@ -2577,6 +2577,19 @@ function initAdminMobileNav() {
   });
 }
 
+function mountAdminDashboardLink() {
+  if (typeof document === 'undefined' || !document.querySelector('.dashboard-layout.admin-layout')) return;
+  if (/\/admin(?:\.html)?$/i.test(window.location.pathname)) return;
+  const profile = document.querySelector('.admin-profile-wrapper.desktop-profile-wrapper');
+  if (!profile || profile.parentElement.querySelector('.admin-home-link')) return;
+  const link = document.createElement('a');
+  link.className = 'admin-home-link';
+  link.href = 'admin.html';
+  link.textContent = 'Admin dashboard';
+  link.setAttribute('aria-label', 'Back to admin dashboard');
+  profile.parentElement.insertBefore(link, profile);
+}
+
 // Clear client and server cache
 if (typeof window !== 'undefined') {
   window.clearSystemCache = async function (silent = false) {
@@ -2911,6 +2924,7 @@ if (typeof document !== 'undefined') {
     initCardSpotlights();
     initAdminMobileNav();
     initAdminProfileDropdown();
+    mountAdminDashboardLink();
     syncAdminShellIdentity();
   });
 
