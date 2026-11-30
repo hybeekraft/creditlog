@@ -2123,15 +2123,24 @@ function addToCart(productId, planDuration = '', qty = 1) {
 
 // Toast notification
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, type = 'success') {
   let toast = document.getElementById('toastNotification');
   if (!toast) {
     toast = document.createElement('div');
     toast.className = 'toast-notification hidden';
     toast.id = 'toastNotification';
-    toast.innerHTML = `<span class="toast-icon"><svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg></span><span class="toast-msg" id="toastMsg"></span>`;
+    toast.innerHTML = `<span class="toast-icon" id="toastIcon"></span><span class="toast-msg" id="toastMsg"></span>`;
     document.body.appendChild(toast);
   }
+
+  const iconElem = document.getElementById('toastIcon');
+  if (iconElem) {
+    iconElem.innerHTML = type === 'error'
+      ? '<svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>';
+  }
+  toast.classList.toggle('is-error', type === 'error');
+  toast.classList.toggle('is-info', type === 'info');
 
   const msgElem = document.getElementById('toastMsg');
   if (msgElem) msgElem.innerHTML = msg;
@@ -2671,6 +2680,224 @@ if (typeof document !== 'undefined') {
     }
   });
 
+  // Sync editorial admin monogram & user identity in dashboard header
+  window.syncAdminShellIdentity = function syncAdminShellIdentity() {
+    if (typeof document === 'undefined') return;
+    const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+    const rawName = (user && (user.name || user.fullName || user.email)) ? String(user.name || user.fullName || user.email).trim() : 'Admin';
+    const email = (user && user.email) ? String(user.email).trim() : '';
+    const roleLabel = (user && user.role) ? String(user.role).replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Admin';
+    const words = rawName.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+    const initials = words.length >= 2
+      ? (words[0][0] + words[1][0]).toUpperCase()
+      : (rawName.slice(0, 2).toUpperCase() || 'AD');
+
+    document.querySelectorAll('.admin-avatar-monogram').forEach(el => {
+      el.textContent = initials;
+    });
+    document.querySelectorAll('.admin-profile-wrapper .badge-name').forEach(el => {
+      el.textContent = rawName;
+    });
+    document.querySelectorAll('.admin-profile-wrapper .badge-tag').forEach(el => {
+      el.textContent = roleLabel;
+    });
+    document.querySelectorAll('.admin-menu-user-name').forEach(el => {
+      el.textContent = rawName;
+    });
+    document.querySelectorAll('.admin-menu-user-role').forEach(el => {
+      el.textContent = email ? `${roleLabel} · ${email}` : roleLabel;
+    });
+  };
+
+  // Accessible editorial modal replacement for alert(), confirm(), and prompt()
+  window.openAdminDialog = function openAdminDialog(options = {}) {
+    if (typeof document === 'undefined') return Promise.resolve(null);
+    const {
+      title = 'Confirm action',
+      description = '',
+      details = '',
+      confirmLabel = 'Confirm',
+      cancelLabel = 'Cancel',
+      danger = false,
+      infoOnly = false,
+      inputLabel = '',
+      inputType = 'text',
+      inputPlaceholder = '',
+      inputValue = undefined,
+      multiline = false,
+      step = undefined,
+      min = undefined,
+      max = undefined,
+      required = false,
+      validate = null,
+    } = options;
+
+    const isPrompt = inputValue !== undefined || Boolean(inputLabel) || Boolean(inputPlaceholder) || multiline;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    return new Promise((resolve) => {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'admin-dialog-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+
+      const panel = document.createElement('div');
+      panel.className = 'admin-dialog-panel';
+
+      const header = document.createElement('div');
+      header.className = 'admin-dialog-header';
+      const heading = document.createElement('h3');
+      heading.className = 'admin-dialog-title';
+      heading.textContent = title;
+      header.appendChild(heading);
+
+      if (!infoOnly || !isPrompt) {
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'admin-dialog-close';
+        closeBtn.setAttribute('aria-label', 'Close dialog');
+        closeBtn.innerHTML = '&times;';
+        closeBtn.addEventListener('click', () => finish(isPrompt ? null : false));
+        header.appendChild(closeBtn);
+      }
+
+      const body = document.createElement('div');
+      body.className = 'admin-dialog-body';
+
+      if (description) {
+        const p = document.createElement('p');
+        p.className = 'admin-dialog-desc';
+        p.textContent = description;
+        body.appendChild(p);
+      }
+
+      if (details) {
+        const box = document.createElement('div');
+        box.className = 'admin-dialog-details';
+        box.textContent = details;
+        body.appendChild(box);
+      }
+
+      let fieldEl = null;
+      let errEl = null;
+      if (isPrompt) {
+        const wrap = document.createElement('div');
+        wrap.className = 'admin-dialog-field';
+        if (inputLabel) {
+          const lbl = document.createElement('label');
+          lbl.className = 'admin-dialog-label';
+          lbl.textContent = inputLabel;
+          wrap.appendChild(lbl);
+        }
+        fieldEl = document.createElement(multiline ? 'textarea' : 'input');
+        fieldEl.className = 'adm-input admin-dialog-input';
+        if (!multiline) fieldEl.type = inputType;
+        if (multiline) fieldEl.rows = 3;
+        if (inputPlaceholder) fieldEl.placeholder = inputPlaceholder;
+        if (inputValue !== undefined && inputValue !== null) fieldEl.value = String(inputValue);
+        if (step !== undefined) fieldEl.step = String(step);
+        if (min !== undefined) fieldEl.min = String(min);
+        if (max !== undefined) fieldEl.max = String(max);
+        wrap.appendChild(fieldEl);
+
+        errEl = document.createElement('div');
+        errEl.className = 'admin-dialog-error';
+        errEl.hidden = true;
+        wrap.appendChild(errEl);
+        body.appendChild(wrap);
+      }
+
+      const footer = document.createElement('div');
+      footer.className = 'admin-dialog-footer';
+
+      if (!infoOnly) {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'adm-btn adm-btn-secondary';
+        cancelBtn.textContent = cancelLabel;
+        cancelBtn.addEventListener('click', () => finish(isPrompt ? null : false));
+        footer.appendChild(cancelBtn);
+      }
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = danger ? 'adm-btn adm-btn-danger' : 'adm-btn adm-btn-primary';
+      confirmBtn.textContent = infoOnly && confirmLabel === 'Confirm' ? 'Done' : confirmLabel;
+      footer.appendChild(confirmBtn);
+
+      panel.appendChild(header);
+      panel.appendChild(body);
+      panel.appendChild(footer);
+      backdrop.appendChild(panel);
+      document.body.appendChild(backdrop);
+
+      requestAnimationFrame(() => backdrop.classList.add('is-open'));
+
+      let settled = false;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('keydown', onKeyDown, true);
+        backdrop.classList.remove('is-open');
+        setTimeout(() => {
+          backdrop.remove();
+          if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
+        }, 140);
+        resolve(result);
+      }
+
+      function submit() {
+        if (!isPrompt) {
+          finish(true);
+          return;
+        }
+        const val = fieldEl.value;
+        if (required && !String(val).trim()) {
+          errEl.textContent = 'This field cannot be empty.';
+          errEl.hidden = false;
+          fieldEl.focus();
+          return;
+        }
+        if (typeof validate === 'function') {
+          const msg = validate(val);
+          if (msg) {
+            errEl.textContent = msg;
+            errEl.hidden = false;
+            fieldEl.focus();
+            return;
+          }
+        }
+        finish(val);
+      }
+
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(isPrompt ? null : false);
+        } else if (e.key === 'Enter' && isPrompt && !multiline && document.activeElement === fieldEl) {
+          e.preventDefault();
+          submit();
+        }
+      }
+
+      confirmBtn.addEventListener('click', submit);
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) finish(isPrompt ? null : false);
+      });
+      document.addEventListener('keydown', onKeyDown, true);
+
+      setTimeout(() => {
+        if (fieldEl) {
+          fieldEl.focus();
+          if (!multiline && typeof fieldEl.select === 'function') fieldEl.select();
+        } else {
+          confirmBtn.focus();
+        }
+      }, 20);
+    });
+  };
+
   // Initialize UI on page load
   document.addEventListener('DOMContentLoaded', () => {
     renderHeaderAuth();
@@ -2683,11 +2910,13 @@ if (typeof document !== 'undefined') {
     initCardSpotlights();
     initAdminMobileNav();
     initAdminProfileDropdown();
+    syncAdminShellIdentity();
   });
 
   // Run immediately if DOM is already ready
   if (document.readyState === 'interactive' || document.readyState === 'complete') {
     initAdminProfileDropdown();
+    syncAdminShellIdentity();
   }
 }
 

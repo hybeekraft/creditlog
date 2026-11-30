@@ -13,563 +13,6 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23D04515'><path d='M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z'/></svg>">
-  <style>
-    /* Inventory layout */
-    .cms-kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-
-    .cms-card {
-      background: #FFFFFF;
-      border: 1px solid var(--border-light);
-      border-radius: 18px;
-      padding: 20px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .cms-kpi-label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .cms-kpi-val {
-      font-size: 30px;
-      font-weight: 800;
-      color: var(--text-dark, #190D08);
-      letter-spacing: -0.02em;
-      line-height: 1.1;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .cms-kpi-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 6px;
-    }
-
-    /* Toolbar */
-    .cms-toolbar {
-      background: #FFFFFF;
-      border: 1px solid var(--border-light);
-      border-radius: 18px;
-      padding: 16px 20px;
-      margin-bottom: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .cms-search-box {
-      position: relative;
-      flex: 1 1 280px;
-      min-width: 240px;
-    }
-
-    .cms-search-box svg {
-      position: absolute;
-      left: 14px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--text-muted);
-      pointer-events: none;
-    }
-
-    .cms-search-input {
-      width: 100%;
-      background: #FBF6EA;
-      border: 1px solid var(--border-light);
-      border-radius: 9999px;
-      padding: 10px 16px 10px 40px;
-      color: var(--text-dark);
-      font-size: 13.5px;
-      outline: none;
-      transition: all 0.2s;
-    }
-
-    .cms-search-input:focus {
-      border-color: #D04515;
-      background: #FFFFFF;
-      box-shadow: 0 0 0 3px rgba(208, 69, 21, 0.12);
-    }
-
-    .cms-filters {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .cms-select {
-      background: #FBF6EA;
-      border: 1px solid var(--border-light);
-      border-radius: 10px;
-      padding: 9px 14px;
-      color: var(--text-dark);
-      font-size: 13px;
-      font-weight: 600;
-      outline: none;
-      cursor: pointer;
-    }
-
-    .cms-select option {
-      background: #FFFFFF;
-      color: var(--text-dark);
-    }
-
-    .cms-actions-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .cms-btn-refresh {
-      width: 42px;
-      height: 42px;
-      min-width: 42px;
-      padding: 0 !important;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 9999px;
-      flex-shrink: 0;
-    }
-
-    .cms-btn-primary {
-      background: #D04515;
-      color: #FFFFFF;
-      border: none;
-      border-radius: 9999px;
-      padding: 10px 20px;
-      font-size: 13.5px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 4px 14px rgba(208, 69, 21, 0.25);
-    }
-
-    .cms-btn-primary:hover {
-      background: #BD3F14;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(208, 69, 21, 0.35);
-    }
-
-    /* Table container */
-    .cms-table-card {
-      background: #FFFFFF;
-      border: 1px solid var(--border-light);
-      border-radius: 20px;
-      overflow: hidden;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .cms-table-wrap {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      width: 100%;
-      max-width: 100%;
-    }
-
-    .cms-table {
-      width: 100%;
-      min-width: 820px;
-      border-collapse: collapse;
-      text-align: left;
-      font-size: 13.5px;
-    }
-
-    .cms-table th {
-      padding: 14px 18px;
-      background: #F4ECD8;
-      border-bottom: 1px solid var(--border-light);
-      color: var(--text-muted);
-      font-size: 11.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      white-space: nowrap;
-    }
-
-    .cms-table td {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border-subtle);
-      color: var(--text-dark);
-      vertical-align: middle;
-      white-space: nowrap;
-    }
-
-    .cms-table tr:hover td {
-      background: #FBF6EA;
-    }
-
-    .cms-prod-cell {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 240px;
-    }
-
-    .cms-prod-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: #F4ECD8;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .cms-prod-name {
-      font-weight: 700;
-      color: var(--text-dark);
-      font-size: 14px;
-      line-height: 1.25;
-    }
-
-    .cms-prod-meta {
-      font-size: 11.5px;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 2px;
-    }
-
-    /* Stock stepper */
-    .cms-stepper {
-      display: inline-flex;
-      align-items: center;
-      background: #FBF6EA;
-      border: 1px solid var(--border-light);
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
-    }
-
-    .cms-step-btn {
-      width: 24px;
-      height: 24px;
-      background: #FFFFFF;
-      border: 1px solid var(--border-light);
-      border-radius: 6px;
-      color: var(--text-dark);
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.15s;
-    }
-
-    .cms-step-btn:hover {
-      background: #F0EEE6;
-    }
-
-    .cms-step-val {
-      min-width: 32px;
-      text-align: center;
-      font-weight: 800;
-      color: var(--text-dark);
-      font-size: 13.5px;
-      cursor: pointer;
-      padding: 0 4px;
-    }
-
-    .cms-step-val:hover {
-      color: #D04515;
-      text-decoration: underline;
-    }
-
-    /* Stock badges */
-    .stock-badge-available {
-      display: inline-flex;
-      align-items: center;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .stock-badge-available.in-stock {
-      background: rgba(21, 128, 61, 0.1);
-      color: #15803D;
-      border: 1px solid rgba(21, 128, 61, 0.25);
-    }
-
-    .stock-badge-available.low-stock {
-      background: rgba(238, 186, 11, 0.15);
-      color: #B45309;
-      border: 1px solid rgba(238, 186, 11, 0.3);
-    }
-
-    .stock-badge-available.out-stock {
-      background: rgba(185, 28, 28, 0.1);
-      color: #B91C1C;
-      border: 1px solid rgba(185, 28, 28, 0.25);
-    }
-
-    /* Toggle switch */
-    .cms-switch {
-      position: relative;
-      display: inline-block;
-      width: 44px;
-      height: 24px;
-    }
-
-    .cms-switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-
-    .cms-slider {
-      position: absolute;
-      cursor: pointer;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: #E2E8F0;
-      transition: .25s cubic-bezier(0.16, 1, 0.3, 1);
-      border-radius: 24px;
-    }
-
-    .cms-slider:before {
-      position: absolute;
-      content: "";
-      height: 18px;
-      width: 18px;
-      left: 3px;
-      bottom: 3px;
-      background-color: white;
-      transition: .25s cubic-bezier(0.16, 1, 0.3, 1);
-      border-radius: 50%;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-    }
-
-    .cms-switch input:checked+.cms-slider {
-      background-color: #10B981;
-    }
-
-    .cms-switch input:checked+.cms-slider:before {
-      transform: translateX(20px);
-    }
-
-    /* Modal sheet */
-    .cms-modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.75);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      z-index: 10000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .cms-modal-overlay.hidden {
-      display: none !important;
-    }
-
-    .cms-modal-card {
-      background: #FFFFFF;
-      border: 1px solid rgba(25, 13, 8, 0.12);
-      border-radius: 24px;
-      width: 100%;
-      max-width: 580px;
-      max-height: 90vh;
-      overflow-y: auto;
-      padding: 28px;
-      box-shadow: 0 24px 60px rgba(25, 13, 8, 0.25);
-      position: relative;
-    }
-
-    .cms-modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 20px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid rgba(25, 13, 8, 0.08);
-    }
-
-    .cms-modal-title {
-      font-size: 19px;
-      font-weight: 800;
-      color: #190D08;
-    }
-
-    .cms-close-btn {
-      background: #FBF6EA;
-      border: 1px solid rgba(25, 13, 8, 0.08);
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      color: #705E51;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-      transition: all 0.15s;
-    }
-
-    .cms-close-btn:hover {
-      background: #F0EEE6;
-      color: #190D08;
-    }
-
-    .cms-form-group {
-      margin-bottom: 16px;
-    }
-
-    .cms-form-group label {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #190D08;
-      margin-bottom: 6px;
-    }
-
-    .cms-form-input,
-    .cms-form-textarea,
-    .cms-form-select {
-      width: 100%;
-      background: #FBF6EA;
-      border: 1px solid rgba(25, 13, 8, 0.12);
-      border-radius: 12px;
-      padding: 10px 14px;
-      color: #190D08;
-      font-size: 14px;
-      outline: none;
-      transition: all 0.2s;
-      font-family: inherit;
-    }
-
-    .cms-form-input:focus,
-    .cms-form-textarea:focus,
-    .cms-form-select:focus {
-      border-color: #D04515;
-      background: #FFFFFF;
-      box-shadow: 0 0 0 3px rgba(208, 69, 21, 0.12);
-    }
-
-    .cms-form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-
-    .cms-action-btn-sm {
-      background: #FBF6EA;
-      border: 1px solid rgba(25, 13, 8, 0.1);
-      border-radius: 8px;
-      padding: 6px 10px;
-      color: #190D08;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .cms-action-btn-sm:hover {
-      background: #F0EEE6;
-      color: #190D08;
-    }
-
-    .cms-delete-btn-sm {
-      background: rgba(185, 28, 28, 0.08);
-      border: 1px solid rgba(185, 28, 28, 0.2);
-      color: #B91C1C;
-    }
-
-    .cms-delete-btn-sm:hover {
-      background: rgba(185, 28, 28, 0.15);
-      color: #7F1D1D;
-    }
-
-    /* Variant box */
-    .variant-item-row {
-      display: grid;
-      grid-template-columns: 1fr 90px 90px 36px;
-      gap: 10px;
-      align-items: center;
-      background: #FBF6EA;
-      border: 1px solid rgba(25, 13, 8, 0.08);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-    }
-
-    /* Logo picker */
-    .cms-logo-tab {
-      background: #FFFFFF;
-      border: 1px solid var(--border-light);
-      border-radius: 8px;
-      padding: 5px 12px;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .cms-logo-tab.active {
-      background: #D04515;
-      color: #FFFFFF;
-      border-color: #D04515;
-    }
-
-    @media (max-width: 768px) {
-      .cms-modal-card {
-        padding: 20px 16px !important;
-        max-width: calc(100vw - 24px) !important;
-        max-height: 92vh !important;
-        border-radius: 16px !important;
-        margin: 10px auto !important;
-      }
-      .cms-form-row {
-        grid-template-columns: 1fr !important;
-        gap: 10px !important;
-      }
-      .variant-item-row {
-        grid-template-columns: 1fr 1fr !important;
-        gap: 8px !important;
-        padding: 10px !important;
-      }
-      .variant-item-row > input:first-child {
-        grid-column: 1 / -1;
-      }
-      .variant-item-row > button:last-child {
-        grid-column: 1 / -1;
-        justify-self: end;
-      }
-      .cms-table th,
-      .cms-table td {
-        padding: 10px 14px !important;
-        white-space: nowrap !important;
-      }
-    }
-  </style>
 </head>
 
 <body>
@@ -579,47 +22,43 @@
       <div class="dash-sidebar-header">
         <div class="dash-sidebar-header-left">
           <button type="button" class="dash-mobile-toggle" id="dashMobileToggle" aria-label="Toggle navigation menu" aria-expanded="false">
-            <svg class="hamburger-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="3" y1="12" x2="21" y2="12"></line>
+            <svg class="hamburger-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
-            <svg class="close-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <svg class="close-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>
-          <a href="index.html" class="dash-brand">
-            <div class="logo-icon small" style="color: #D04515;">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
-              </svg>
-            </div>
-            <span class="logo-text">Credit<span class="accent-text" style="color: #D04515;">Log</span></span>
+          <a href="admin.html" class="dash-brand">
+            <span class="logo-text">Credit<span class="accent-text">Log</span></span>
+            <span class="dash-brand-tag">Admin</span>
           </a>
         </div>
 
         <!-- Mobile profile menu -->
         <div class="admin-profile-wrapper mobile-nav-profile">
-          <div class="user-profile-badge mobile-profile-badge" id="adminUserBadgeMobile">
-            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Admin" class="avatar-img-sm" loading="lazy" decoding="async">
+          <div class="mobile-profile-badge" id="adminUserBadgeMobile" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" aria-label="Admin profile menu">
+            <div class="admin-avatar-monogram" aria-hidden="true">AD</div>
             <svg class="profile-chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </div>
           <div class="admin-profile-menu" role="menu">
             <div class="admin-profile-menu-header">
-              <div class="admin-menu-user-name">Admin Manager</div>
-              <div class="admin-menu-user-role">admin@creditlog.ng • Administrator</div>
+              <div class="admin-menu-user-name">Administrator</div>
+              <div class="admin-menu-user-role">Admin</div>
             </div>
-            <a href="settings.html" class="admin-profile-menu-item" role="menuitem">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              <span>Store Settings</span>
+            <a href="shop.html" class="admin-profile-menu-item" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>View Live Shop</span>
             </a>
-            <a href="activity-logs.html" class="admin-profile-menu-item" role="menuitem">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-              <span>Activity Logs</span>
-            </a>
+            <button type="button" class="admin-profile-menu-item" onclick="clearSystemCache()" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Refresh Cache</span>
+            </button>
             <div class="admin-profile-menu-divider"></div>
             <button type="button" class="admin-profile-menu-item signout-item" onclick="logoutUser()" role="menuitem">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -629,50 +68,41 @@
         </div>
       </div>
 
-      <nav class="dash-menu" id="dashMenu">
+      <nav class="dash-menu" id="dashMenu" aria-label="Admin Navigation">
+        <div class="dash-nav-group-label">Workspace</div>
+        <a href="admin.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Overview</span>
+        </a>
+        <a href="orders.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Orders</span>
+        </a>
         <a href="inventory.html" class="menu-item active">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path
-              d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-          </svg>
-          Inventory & CMS
-        </a>
-        <a href="admin.html#orders" class="menu-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round">
-            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-          Orders
-        </a>
-        <a href="activity-logs.html" class="menu-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <polyline points="14 2 14 8 20 8" />
-            <line x1="16" y1="13" x2="8" y2="13" />
-            <line x1="16" y1="17" x2="8" y2="17" />
-            <polyline points="10 9 9 9 8 9" />
-          </svg>
-          Activity Logs
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Inventory &amp; CMS</span>
         </a>
         <a href="customers.html" class="menu-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-          </svg>
-          Customers
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Customers</span>
+        </a>
+
+        <div class="dash-nav-group-label">Operations</div>
+        <a href="activity-logs.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span>Activity Logs</span>
         </a>
         <a href="settings.html" class="menu-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round">
-            <path
-              d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-          Settings
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
         </a>
+
+        <div class="dash-sidebar-footer">
+          <a href="shop.html" class="menu-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span>View Storefront</span>
+          </a>
+        </div>
       </nav>
     </aside>
 
@@ -680,16 +110,16 @@
     <main class="dash-main-area">
       <header class="dash-top-bar">
         <div>
-          <h1 class="welcome-heading">Inventory & CMS Dashboard</h1>
-          <p class="welcome-sub">Manage shop inventory, real-time stock levels, pricing, and catalog subscriptions.</p>
+          <h1 class="welcome-heading">Inventory &amp; CMS</h1>
+          <p class="welcome-sub">Manage shop stock levels, delivery items, pricing, and catalog entries.</p>
         </div>
-                <div style="display: flex; align-items: center; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
           <!-- Admin profile menu -->
           <div class="admin-profile-wrapper desktop-profile-wrapper" id="adminProfileWrapper">
-            <div class="user-profile-badge" id="adminUserBadge">
-              <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Admin" class="avatar-img-sm" loading="lazy" decoding="async">
+            <div class="user-profile-badge" id="adminUserBadge" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false">
+              <div class="admin-avatar-monogram" aria-hidden="true">AD</div>
               <div>
-                <div class="badge-name" id="adminProfileName">Admin Manager</div>
+                <div class="badge-name" id="adminProfileName">Administrator</div>
                 <div class="badge-tag">Admin</div>
               </div>
               <svg class="profile-chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -698,17 +128,17 @@
             </div>
             <div class="admin-profile-menu" role="menu">
               <div class="admin-profile-menu-header">
-                <div class="admin-menu-user-name">Admin Manager</div>
-                <div class="admin-menu-user-role">admin@creditlog.ng • Administrator</div>
+                <div class="admin-menu-user-name">Administrator</div>
+                <div class="admin-menu-user-role">Admin</div>
               </div>
-              <a href="settings.html" class="admin-profile-menu-item" role="menuitem">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                <span>Store Settings</span>
+              <a href="shop.html" class="admin-profile-menu-item" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>View Live Shop</span>
               </a>
-              <a href="activity-logs.html" class="admin-profile-menu-item" role="menuitem">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                <span>Activity Logs</span>
-              </a>
+              <button type="button" class="admin-profile-menu-item" onclick="clearSystemCache()" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Refresh Cache</span>
+              </button>
               <div class="admin-profile-menu-divider"></div>
               <button type="button" class="admin-profile-menu-item signout-item" onclick="logoutUser()" role="menuitem">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -961,8 +391,8 @@
         </div>
 
         <div class="cms-form-group">
-          <label for="editSupplierProductId">Supplier product ID (blank for manual fulfillment)</label>
-          <input type="text" id="editSupplierProductId" class="cms-form-input" maxlength="180" placeholder="Supplier SKU">
+          <label for="addSupplierProductId">Supplier product ID (blank for manual fulfillment)</label>
+          <input type="text" id="addSupplierProductId" class="cms-form-input" maxlength="180" placeholder="Supplier SKU">
         </div>
 
         <div class="cms-form-group">
@@ -1167,6 +597,11 @@
             <label>Default Duration</label>
             <input type="text" id="editDuration" class="cms-form-input" placeholder="e.g. 1 Month">
           </div>
+        </div>
+
+        <div class="cms-form-group">
+          <label for="editSupplierProductId">Supplier product ID (blank for manual fulfillment)</label>
+          <input type="text" id="editSupplierProductId" class="cms-form-input" maxlength="180" placeholder="Supplier SKU">
         </div>
 
         <div class="cms-form-group">
@@ -1418,22 +853,36 @@
     async function saveExactStock() {
       const val = parseInt(document.getElementById('exactStockInput').value, 10);
       if (isNaN(val) || val < 0) {
-        showToast('Please enter a valid stock number ≥ 0');
+        showToast('Please enter a valid stock number ≥ 0', 'error');
         return;
       }
       try {
         const product = productsList.find(item => item.id === activeEditingProdId);
         if (product && !product.autoFulfill) {
-          const raw = val ? prompt(`Paste ${val} real delivery items, one per line. Existing unsold items will be replaced.`, '') : '';
-          if (val && raw === null) return;
+          let raw = '';
+          if (val) {
+            raw = await openAdminDialog({
+              title: 'Paste Delivery Stock Items',
+              description: `Enter ${val} real delivery items, one per line. Existing unsold items will be replaced.`,
+              inputLabel: 'Delivery items',
+              multiline: true,
+              required: true,
+              confirmLabel: 'Save Stock Items',
+              validate: (v) => {
+                const count = String(v || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
+                return count !== val ? `Expected exactly ${val} delivery items (currently ${count}).` : '';
+              }
+            });
+            if (raw === null) return;
+          }
           const items = (raw || '').split(/\r?\n/).map(item => item.trim()).filter(Boolean);
-          if (items.length !== val) { showToast(`Enter exactly ${val} delivery items.`); return; }
+          if (items.length !== val) { showToast(`Enter exactly ${val} delivery items.`, 'error'); return; }
           const res = await fetch(`/api/admin/products/${encodeURIComponent(activeEditingProdId)}/stock-items`, {
             method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + currentAdminToken },
             body: JSON.stringify({ items, replace: true })
           });
           const data = await res.json();
-          if (!res.ok || !data.success) { showToast(data.message || 'Failed to update stock.'); return; }
+          if (!res.ok || !data.success) { showToast(data.message || 'Failed to update stock.', 'error'); return; }
           closeStockEditModal(); showToast(data.message); loadInventory(); return;
         }
         const res = await fetch(`/api/admin/products/${encodeURIComponent(activeEditingProdId)}/stock`, {
@@ -1451,20 +900,34 @@
           showToast(`Total stock updated to ${val}`);
           loadInventory();
         } else {
-          showToast(data.message || 'Failed to update stock');
+          showToast(data.message || 'Failed to update stock', 'error');
         }
       } catch (err) {
-        showToast('Error saving exact stock.');
+        showToast('Error saving exact stock.', 'error');
       }
     }
 
     // Edit price
     async function promptEditPrice(prodId, currentPrice) {
-      const newPriceStr = prompt(`Enter new USD price for this product:`, currentPrice);
+      const newPriceStr = await openAdminDialog({
+        title: 'Update Product Price',
+        description: 'Set a new base USD price for this product.',
+        inputLabel: 'Price (USD)',
+        inputType: 'number',
+        step: '0.01',
+        min: '0.01',
+        inputValue: currentPrice,
+        required: true,
+        confirmLabel: 'Update Price',
+        validate: (v) => {
+          const num = parseFloat(v);
+          return (!isFinite(num) || num <= 0) ? 'Enter a valid price greater than 0.' : '';
+        }
+      });
       if (newPriceStr === null) return;
       const newPrice = parseFloat(newPriceStr);
       if (isNaN(newPrice) || newPrice <= 0) {
-        showToast('Invalid price entered.');
+        showToast('Invalid price entered.', 'error');
         return;
       }
 
@@ -1484,7 +947,7 @@
           loadInventory();
         }
       } catch (err) {
-        showToast('Failed to update price.');
+        showToast('Failed to update price.', 'error');
       }
     }
 
@@ -1506,13 +969,19 @@
           loadInventory();
         }
       } catch (err) {
-        showToast('Failed to toggle status.');
+        showToast('Failed to toggle status.', 'error');
       }
     }
 
     // Delete product
     async function deleteProduct(prodId, name) {
-      if (!confirm(`Are you sure you want to delete "${name}" from the shop? This cannot be undone.`)) {
+      const ok = await openAdminDialog({
+        title: 'Delete Product?',
+        description: `Are you sure you want to remove "${name}" from the storefront? This action cannot be undone.`,
+        confirmLabel: 'Delete Product',
+        danger: true,
+      });
+      if (!ok) {
         return;
       }
       try {
@@ -1747,14 +1216,26 @@
       const description = document.getElementById('addDesc').value.trim();
       const importantRequirements = document.getElementById('addRequirements') ? document.getElementById('addRequirements').value.trim() : '';
       const howItIsDelivered = document.getElementById('addDelivery') ? document.getElementById('addDelivery').value.trim() : '';
+      const supplierProductId = document.getElementById('addSupplierProductId') ? document.getElementById('addSupplierProductId').value.trim() : '';
       const iconType = document.getElementById('addIconType').value;
       const logoUrl = document.getElementById('addLogoUrl').value;
       let stockItems = [];
       if (totalStock > 0) {
-        const raw = prompt(`Paste ${totalStock} real delivery items, one per line. No stock will be created from a quantity alone.`, '');
+        const raw = await openAdminDialog({
+          title: 'Initial Delivery Items',
+          description: `Paste ${totalStock} real delivery items, one per line. Stock will only be created from verified delivery items.`,
+          inputLabel: 'Delivery items',
+          multiline: true,
+          required: true,
+          confirmLabel: 'Create Product',
+          validate: (v) => {
+            const count = String(v || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
+            return count !== totalStock ? `Expected exactly ${totalStock} delivery items (currently ${count}).` : '';
+          }
+        });
         if (raw === null) return;
         stockItems = raw.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
-        if (stockItems.length !== totalStock) { showToast(`Enter exactly ${totalStock} delivery items.`); return; }
+        if (stockItems.length !== totalStock) { showToast(`Enter exactly ${totalStock} delivery items.`, 'error'); return; }
       }
 
       try {
@@ -1776,6 +1257,7 @@
             description,
             importantRequirements,
             howItIsDelivered,
+            supplierProductId: supplierProductId || undefined,
             iconType: iconType || undefined,
             logoUrl: logoUrl || undefined
           })
@@ -1787,10 +1269,10 @@
           showToast(`"${name}" created with ${totalStock} units stock!`);
           loadInventory();
         } else {
-          showToast(data.message || 'Creation failed.');
+          showToast(data.message || 'Creation failed.', 'error');
         }
       } catch (err) {
-        showToast('Error adding product.');
+        showToast('Error adding product.', 'error');
       }
     }
 
@@ -1810,6 +1292,8 @@
       document.getElementById('editDesc').value = prod.description || '';
       document.getElementById('editRequirements').value = prod.importantRequirements || prod.requirements || '';
       document.getElementById('editDelivery').value = prod.howItIsDelivered || prod.deliveryInfo || '';
+      const supInput = document.getElementById('editSupplierProductId');
+      if (supInput) supInput.value = prod.supplierProductId || '';
 
       document.getElementById('editIconType').value = prod.iconType || '';
       document.getElementById('editLogoUrl').value = prod.logoUrl || '';

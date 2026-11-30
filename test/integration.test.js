@@ -1624,6 +1624,49 @@ test('39. SyncEngine Category & Brand Guard: stale botProductId collisions canno
   }
 });
 
+test('40. Unified Editorial Admin Shell & Settings Workspace: All 6 admin pages use shared light editorial shell and accessible dialogs', async () => {
+  const adminPages = ['admin.html', 'inventory.html', 'orders.html', 'customers.html', 'activity-logs.html', 'settings.html'];
+  const requiredLinks = ['admin.html', 'orders.html', 'inventory.html', 'customers.html', 'activity-logs.html', 'settings.html', 'shop.html'];
+
+  for (const page of adminPages) {
+    const html = fs.readFileSync(path.resolve(__dirname, '..', page), 'utf8');
+    assert.ok(html.includes('dash-sidebar'), `${page} must render the shared .dash-sidebar shell`);
+    assert.ok(html.includes('dash-nav-group-label'), `${page} must render grouped navigation labels`);
+    assert.ok(html.includes('admin-avatar-monogram'), `${page} must use editorial monogram avatar`);
+    for (const href of requiredLinks) {
+      assert.ok(html.includes(`href="${href}"`), `${page} must link consistently to ${href}`);
+    }
+    const inlineJs = (html.match(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi) || []).join('\n')
+      .replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+    assert.equal(/(?:^|[^\w.])(?:window\.)?(alert|confirm|prompt)\s*\(/.test(inlineJs), false, `${page} must not call native alert/confirm/prompt dialogs`);
+    assert.equal(/unsplash\.com/i.test(html), false, `${page} must not embed external Unsplash stock photos`);
+    assert.equal(html.includes('admin.html#orders'), false, `${page} must not use legacy admin.html#orders hash link`);
+  }
+
+  const inventoryHtml = fs.readFileSync(path.resolve(__dirname, '../inventory.html'), 'utf8');
+  assert.ok(inventoryHtml.includes('id="addSupplierProductId"'), 'inventory.html must use unique #addSupplierProductId in Add modal');
+  assert.ok(inventoryHtml.includes('id="editSupplierProductId"'), 'inventory.html must preserve #editSupplierProductId in Edit modal');
+  assert.equal((inventoryHtml.match(/id="editSupplierProductId"/g) || []).length, 1, 'inventory.html must not duplicate #editSupplierProductId');
+
+  const settingsHtml = fs.readFileSync(path.resolve(__dirname, '../settings.html'), 'utf8');
+  assert.ok(settingsHtml.includes('settings-workspace-grid'), 'settings.html must use vertical workspace grid');
+  assert.ok(settingsHtml.includes('settings-rail'), 'settings.html must render vertical settings sub-nav rail');
+  assert.ok(settingsHtml.includes('openAdminDialog('), 'settings.html must use custom openAdminDialog modals');
+  for (const btnId of ['tabBtnCredentials', 'tabBtnTiers', 'tabBtnProducts', 'tabBtnCategories', 'tabBtnCatalog']) {
+    assert.ok(settingsHtml.includes(`id="${btnId}"`), `settings.html must preserve #${btnId}`);
+  }
+
+  const sharedJs = fs.readFileSync(path.resolve(__dirname, '../shared.js'), 'utf8');
+  assert.ok(sharedJs.includes('window.openAdminDialog ='), 'shared.js must define window.openAdminDialog');
+  assert.ok(sharedJs.includes('window.syncAdminShellIdentity ='), 'shared.js must define window.syncAdminShellIdentity');
+  assert.ok(sharedJs.includes('function showToast(msg, type ='), 'shared.js showToast must support status type parameter');
+
+  const styleCss = fs.readFileSync(path.resolve(__dirname, '../style.css'), 'utf8');
+  assert.ok(styleCss.includes('background: #FBF6EA;') && styleCss.includes('.dash-sidebar'), 'style.css must theme .dash-sidebar in light editorial cream');
+  assert.ok(styleCss.includes('.settings-workspace-grid') && styleCss.includes('.settings-rail-btn'), 'style.css must define vertical settings rail classes');
+  assert.ok(styleCss.includes('.admin-dialog-panel') && styleCss.includes('.toast-notification.is-error'), 'style.css must define editorial modal and error toast rules');
+});
+
 test.after(async () => {
   syncEngine.stopPeriodicSync();
   botDbBridge.close();

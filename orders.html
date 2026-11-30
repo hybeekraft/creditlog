@@ -1,82 +1,517 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Orders · CreditLog Admin</title><link rel="stylesheet" href="/style.css">
-  <style>
-    body{background:#fbf6ea;color:#190d08}.orders-wrap{max-width:1240px;margin:40px auto;padding:0 20px}.orders-head{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap}.orders-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.orders-nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.orders-nav a,.refresh-btn,.action-btn,.supplier-select{padding:9px 13px;border:1px solid rgba(25,13,8,.15);border-radius:9px;background:#fff;color:#190d08;text-decoration:none;font-weight:700;cursor:pointer}.orders-nav a[aria-current=page],.action-btn.primary{background:#d04515;color:#fff;border-color:#d04515}.orders-table-wrap{overflow:auto;border:1px solid rgba(25,13,8,.12);border-radius:16px;background:#fff}.orders-table{width:100%;border-collapse:collapse;min-width:980px}.orders-table th,.orders-table td{padding:13px 14px;text-align:left;border-bottom:1px solid rgba(25,13,8,.08);vertical-align:top}.orders-table th{font-size:12px;text-transform:uppercase;color:#705e51;background:#fffaf2}.orders-table td{font-size:14px}.order-actions{display:flex;gap:6px;flex-wrap:wrap}.action-btn{padding:6px 9px;font-size:12px}.action-btn:disabled{opacity:.5;cursor:not-allowed}.status{font-weight:800}.error{color:#a52818;margin:14px 0}.muted{color:#705e51}
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders — CreditLog Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="orders-wrap">
-    <header class="orders-head"><div><a href="/" style="color:#d04515;font-weight:800;text-decoration:none">CreditLog</a><h1>Orders</h1><p class="muted">Orders from the shared Telegram and web store database.</p></div><div class="orders-tools"><button class="refresh-btn" id="refreshOrders">Refresh</button><select class="supplier-select" id="supplierOrderVendor" aria-label="Supplier"></select><button class="refresh-btn" id="refreshSupplierOrders">Supplier history</button></div></header>
-    <nav class="orders-nav" aria-label="Admin navigation"><a href="admin.html">Dashboard</a><a href="inventory.html">Inventory</a><a href="orders.html" aria-current="page">Orders</a><a href="customers.html">Customers</a><a href="settings.html">Settings</a><a href="activity-logs.html">Activity</a><button class="refresh-btn" onclick="logoutUser()">Sign out</button></nav>
-    <p id="ordersMessage" class="muted" aria-live="polite">Loading orders…</p><div class="error" id="ordersError" role="alert"></div>
-    <div class="orders-table-wrap"><table class="orders-table"><thead><tr><th>Order</th><th>Customer</th><th>Product</th><th>Payment</th><th>Status</th><th>Delivery</th><th>Actions</th></tr></thead><tbody id="ordersBody"></tbody></table></div>
-    <section id="supplierOrdersPanel" hidden style="margin-top:32px"><h2>Supplier order history</h2><p id="supplierOrdersMessage" class="muted" aria-live="polite"></p><div class="error" id="supplierOrdersError" role="alert"></div><div class="orders-table-wrap"><table class="orders-table"><thead><tr><th>Supplier order</th><th>Product</th><th>Amount</th><th>Quantity</th><th>Status</th><th>Created</th></tr></thead><tbody id="supplierOrdersBody"></tbody></table></div></section>
-  </main>
+  <div class="dashboard-layout">
+    <aside class="dash-sidebar">
+      <div class="dash-sidebar-header">
+        <div class="dash-sidebar-header-left">
+          <button type="button" class="dash-mobile-toggle" id="dashMobileToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+            <svg class="hamburger-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <svg class="close-icon" style="display:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <a href="admin.html" class="dash-brand">
+            <span class="logo-text">Credit<span class="accent-text">Log</span></span>
+            <span class="dash-brand-tag">Admin</span>
+          </a>
+        </div>
+
+        <div class="admin-profile-wrapper mobile-nav-profile">
+          <div class="mobile-profile-badge" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" aria-label="Admin profile menu">
+            <div class="admin-avatar-monogram" aria-hidden="true">AD</div>
+            <svg class="profile-chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <div class="admin-profile-menu" role="menu">
+            <div class="admin-profile-menu-header">
+              <div class="admin-menu-user-name">Administrator</div>
+              <div class="admin-menu-user-role">Admin</div>
+            </div>
+            <a href="shop.html" class="admin-profile-menu-item" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>View Live Shop</span>
+            </a>
+            <button type="button" class="admin-profile-menu-item" onclick="clearSystemCache()" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Refresh Cache</span>
+            </button>
+            <div class="admin-profile-menu-divider"></div>
+            <button type="button" class="admin-profile-menu-item signout-item" onclick="logoutUser()" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <nav class="dash-menu" aria-label="Admin Navigation">
+        <div class="dash-nav-group-label">Workspace</div>
+        <a href="admin.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Overview</span>
+        </a>
+        <a href="orders.html" class="menu-item active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Orders</span>
+        </a>
+        <a href="inventory.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Inventory &amp; CMS</span>
+        </a>
+        <a href="customers.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Customers</span>
+        </a>
+
+        <div class="dash-nav-group-label">Operations</div>
+        <a href="activity-logs.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span>Activity Logs</span>
+        </a>
+        <a href="settings.html" class="menu-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </a>
+
+        <div class="dash-sidebar-footer">
+          <a href="shop.html" class="menu-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span>View Storefront</span>
+          </a>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="dash-main-area">
+      <div class="dash-top-bar">
+        <div>
+          <h1 class="welcome-heading">Orders &amp; Fulfillment</h1>
+          <p class="welcome-sub">Review payment confirmations, approve fulfillment, and inspect supplier order logs.</p>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="adm-btn adm-btn-secondary" id="refreshOrders">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>Refresh</span>
+          </button>
+
+          <div class="admin-profile-wrapper desktop-profile-wrapper">
+            <div class="user-profile-badge" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false">
+              <div class="admin-avatar-monogram" aria-hidden="true">AD</div>
+              <div style="line-height: 1.2;">
+                <div class="badge-name" id="adminProfileName">Administrator</div>
+                <div class="badge-tag">Admin</div>
+              </div>
+              <svg class="profile-chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div class="admin-profile-menu" role="menu">
+              <div class="admin-profile-menu-header">
+                <div class="admin-menu-user-name">Administrator</div>
+                <div class="admin-menu-user-role">Admin</div>
+              </div>
+              <a href="shop.html" class="admin-profile-menu-item" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>View Live Shop</span>
+              </a>
+              <button type="button" class="admin-profile-menu-item" onclick="clearSystemCache()" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Refresh Cache</span>
+              </button>
+              <div class="admin-profile-menu-divider"></div>
+              <button type="button" class="admin-profile-menu-item signout-item" onclick="logoutUser()" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary KPIs -->
+      <div class="cms-kpi-grid">
+        <div class="cms-card">
+          <div class="cms-kpi-label"><span>Total Orders</span></div>
+          <div class="cms-kpi-val" id="ordKpiTotal">—</div>
+          <div class="cms-kpi-sub">Shared web &amp; Telegram orders</div>
+        </div>
+        <div class="cms-card">
+          <div class="cms-kpi-label"><span>Awaiting Action</span></div>
+          <div class="cms-kpi-val" id="ordKpiPending">—</div>
+          <div class="cms-kpi-sub">Pending, paid, or processing</div>
+        </div>
+        <div class="cms-card">
+          <div class="cms-kpi-label"><span>Delivered</span></div>
+          <div class="cms-kpi-val" id="ordKpiDelivered" style="color:#15803D;">—</div>
+          <div class="cms-kpi-sub">Completed &amp; delivered</div>
+        </div>
+      </div>
+
+      <!-- Toolbar: Search, Status Chips & Supplier History -->
+      <div class="adm-toolbar">
+        <div class="adm-search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" class="adm-input" id="orderSearchInput" placeholder="Search order ID, customer email, product, or ref...">
+        </div>
+
+        <div class="adm-chip-group" role="group" aria-label="Filter orders by status">
+          <button type="button" class="adm-chip active" data-order-status="all">All</button>
+          <button type="button" class="adm-chip" data-order-status="pending">Pending / Paid</button>
+          <button type="button" class="adm-chip" data-order-status="delivered">Delivered</button>
+          <button type="button" class="adm-chip" data-order-status="closed">Refunded / Rejected</button>
+        </div>
+
+        <div class="cms-actions-group">
+          <select class="adm-select" id="supplierOrderVendor" aria-label="Supplier"></select>
+          <button type="button" class="adm-btn adm-btn-ghost" id="refreshSupplierOrders">Supplier History</button>
+        </div>
+      </div>
+
+      <!-- Orders Feedback -->
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; flex-wrap:wrap;">
+        <p id="ordersMessage" class="adm-panel-sub" aria-live="polite" style="margin:0;">Loading orders…</p>
+        <div id="ordersError" style="color:#B91C1C; font-size:13px; font-weight:600;" role="alert"></div>
+      </div>
+
+      <!-- Orders Table -->
+      <div class="cms-table-card">
+        <div class="cms-table-wrap">
+          <table class="cms-table">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Product</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Delivery</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody">
+              <tr><td colspan="7" style="text-align:center; padding:36px; color:#705E51;">Loading orders…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Supplier Order History Drawer/Panel -->
+      <section id="supplierOrdersPanel" hidden class="adm-panel" style="margin-top:24px;">
+        <div class="adm-panel-head">
+          <div>
+            <h2 class="adm-panel-title">Supplier Order History</h2>
+            <p id="supplierOrdersMessage" class="adm-panel-sub" aria-live="polite"></p>
+          </div>
+          <button type="button" class="adm-btn adm-btn-secondary adm-btn-sm" onclick="document.getElementById('supplierOrdersPanel').hidden = true">Close Panel</button>
+        </div>
+        <div id="supplierOrdersError" style="color:#B91C1C; font-size:13px; font-weight:600; margin-bottom:10px;" role="alert"></div>
+        <div class="cms-table-wrap">
+          <table class="cms-table" style="min-width:680px;">
+            <thead>
+              <tr>
+                <th>Supplier Order</th>
+                <th>Product</th>
+                <th>Amount</th>
+                <th>Quantity</th>
+                <th>Status</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody id="supplierOrdersBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
   <script src="/shared.js"></script>
   <script>
     const token = () => localStorage.getItem('creditlog_admin_token') || '';
-    const canManage = ['admin','manager'].includes(String((getCurrentUser() || {}).role || '').toLowerCase());
+    const canManage = ['admin', 'manager'].includes(String((getCurrentUser() || {}).role || '').toLowerCase());
     const escapeText = value => String(value || '');
+
+    let allOrders = [];
+    let activeStatusFilter = 'all';
+
+    function getStatusBadgeClass(status) {
+      const s = String(status || '').toLowerCase();
+      if (s === 'delivered' || s === 'completed') return 'adm-badge adm-badge-success';
+      if (s === 'paid' || s === 'processing' || s === 'pending') return 'adm-badge adm-badge-warn';
+      if (s === 'refunded' || s === 'rejected' || s === 'cancelled') return 'adm-badge adm-badge-danger';
+      return 'adm-badge adm-badge-neutral';
+    }
+
+    function updateOrderKpis(orders) {
+      const total = orders.length;
+      const pending = orders.filter(o => ['Pending', 'Paid', 'Processing'].includes(o.status)).length;
+      const delivered = orders.filter(o => ['Delivered', 'Completed'].includes(o.status)).length;
+      document.getElementById('ordKpiTotal').textContent = total.toLocaleString();
+      document.getElementById('ordKpiPending').textContent = pending.toLocaleString();
+      document.getElementById('ordKpiDelivered').textContent = delivered.toLocaleString();
+    }
+
+    function renderFilteredOrders() {
+      const body = document.getElementById('ordersBody');
+      const message = document.getElementById('ordersMessage');
+      const q = (document.getElementById('orderSearchInput')?.value || '').toLowerCase().trim();
+
+      let list = [...allOrders];
+      if (activeStatusFilter === 'pending') {
+        list = list.filter(o => ['Pending', 'Paid', 'Processing'].includes(o.status));
+      } else if (activeStatusFilter === 'delivered') {
+        list = list.filter(o => ['Delivered', 'Completed'].includes(o.status));
+      } else if (activeStatusFilter === 'closed') {
+        list = list.filter(o => ['Refunded', 'Rejected', 'Cancelled'].includes(o.status));
+      }
+
+      if (q) {
+        list = list.filter(o =>
+          String(o.id || '').toLowerCase().includes(q) ||
+          String(o.customerName || '').toLowerCase().includes(q) ||
+          String(o.customerEmail || '').toLowerCase().includes(q) ||
+          String(o.product || '').toLowerCase().includes(q) ||
+          String(o.reference || '').toLowerCase().includes(q)
+        );
+      }
+
+      body.replaceChildren();
+      message.textContent = `${list.length} of ${allOrders.length} orders`;
+
+      if (!list.length) {
+        const emptyRow = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 7;
+        td.style.textAlign = 'center';
+        td.style.padding = '36px 16px';
+        td.style.color = '#705E51';
+        td.textContent = allOrders.length ? 'No orders match the current filter.' : 'No orders yet.';
+        emptyRow.appendChild(td);
+        body.appendChild(emptyRow);
+        return;
+      }
+
+      for (const order of list) {
+        const tr = document.createElement('tr');
+
+        const idCell = document.createElement('td');
+        idCell.className = 'adm-mono';
+        idCell.style.fontWeight = '700';
+        idCell.textContent = escapeText(order.id);
+        tr.appendChild(idCell);
+
+        const custCell = document.createElement('td');
+        custCell.style.whiteSpace = 'normal';
+        custCell.style.minWidth = '190px';
+        const cName = document.createElement('div');
+        cName.style.fontWeight = '700';
+        cName.textContent = escapeText(order.customerName || 'Customer');
+        const cMeta = document.createElement('div');
+        cMeta.style.fontSize = '11.5px';
+        cMeta.style.color = '#705E51';
+        cMeta.textContent = [order.customerEmail, order.customerPhone].filter(Boolean).join(' · ') || '—';
+        custCell.append(cName, cMeta);
+        tr.appendChild(custCell);
+
+        const prodCell = document.createElement('td');
+        prodCell.textContent = `${escapeText(order.product || '')} × ${order.quantity || 1}`;
+        tr.appendChild(prodCell);
+
+        const payCell = document.createElement('td');
+        payCell.style.whiteSpace = 'pre-line';
+        payCell.style.fontSize = '12px';
+        payCell.textContent = `${order.gateway || '—'}\n${order.reference || ''}\n${order.price || ''}`;
+        tr.appendChild(payCell);
+
+        const statusCell = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = getStatusBadgeClass(order.status);
+        badge.textContent = escapeText(order.status || 'Unknown');
+        statusCell.appendChild(badge);
+        tr.appendChild(statusCell);
+
+        const delivCell = document.createElement('td');
+        delivCell.style.whiteSpace = 'pre-line';
+        delivCell.style.maxWidth = '200px';
+        delivCell.style.fontSize = '12px';
+        delivCell.textContent = escapeText(order.deliveredValue || order.expectedAmount || '—');
+        tr.appendChild(delivCell);
+
+        const actions = document.createElement('td');
+        const group = document.createElement('div');
+        group.className = 'cms-actions-group';
+        const addAction = (label, action, variant = 'secondary') => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = label;
+          button.className = `adm-btn adm-btn-sm adm-btn-${variant}`;
+          button.disabled = !canManage;
+          button.onclick = () => runAction(order, action);
+          group.appendChild(button);
+        };
+        if (['Pending', 'Paid', 'Processing'].includes(order.status)) {
+          addAction('Approve', 'approve', 'primary');
+          addAction('Reject', 'reject', 'danger');
+        }
+        if (['Paid', 'Processing'].includes(order.status)) {
+          addAction('Deliver', 'deliver', 'secondary');
+        }
+        if (!['Refunded', 'Rejected', 'Cancelled'].includes(order.status)) {
+          addAction('Mark Refunded', 'refund', 'ghost');
+        }
+        actions.appendChild(group);
+        tr.appendChild(actions);
+        body.appendChild(tr);
+      }
+    }
+
     async function loadOrders() {
-      const message = document.getElementById('ordersMessage'), error = document.getElementById('ordersError'), body = document.getElementById('ordersBody');
-      message.textContent = 'Loading orders…'; error.textContent = ''; body.replaceChildren();
+      const message = document.getElementById('ordersMessage');
+      const error = document.getElementById('ordersError');
+      message.textContent = 'Loading orders…';
+      error.textContent = '';
       try {
-        const response = await fetch('/api/admin/orders?limit=200', {headers:{Authorization:`Bearer ${token()}`}});
+        const response = await fetch('/api/admin/orders?limit=200', { headers: { Authorization: `Bearer ${token()}` } });
         const result = await response.json();
         if (response.status === 401) { logoutUser(); return; }
         if (!response.ok || !result.success) throw new Error(result.message || 'Could not load orders.');
-        message.textContent = `${result.total || 0} orders`;
-        for (const order of result.orders || []) {
-          const tr = document.createElement('tr');
-          const values = [order.id, `${order.customerName || 'Customer'}\n${order.customerEmail || ''}\n${order.customerPhone || ''}`, `${order.product || ''} × ${order.quantity || 1}`, `${order.gateway || '—'}\n${order.reference || ''}\n${order.price || ''}`, order.status, order.deliveredValue || order.expectedAmount || '—'];
-          for (const value of values) { const td=document.createElement('td'); td.textContent=escapeText(value); td.style.whiteSpace='pre-line'; tr.appendChild(td); }
-          const actions = document.createElement('td'), group=document.createElement('div'); group.className='order-actions';
-          const addAction=(label, action, primary=false)=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.className=`action-btn${primary?' primary':''}`;button.disabled=!canManage;button.onclick=()=>runAction(order,action);group.appendChild(button);};
-          if (['Pending','Paid','Processing'].includes(order.status)) { addAction('Approve','approve',true); addAction('Reject','reject'); }
-          if (['Paid','Processing'].includes(order.status)) addAction('Deliver','deliver');
-          if (!['Refunded','Rejected','Cancelled'].includes(order.status)) addAction('Mark refunded','refund');
-          actions.appendChild(group);tr.appendChild(actions);body.appendChild(tr);
-        }
-        if (!result.orders?.length) message.textContent = 'No orders yet.';
-      } catch (err) { error.textContent=err.message || 'Could not load orders.';message.textContent=''; }
+        allOrders = result.orders || [];
+        updateOrderKpis(allOrders);
+        renderFilteredOrders();
+      } catch (err) {
+        error.textContent = err.message || 'Could not load orders.';
+        message.textContent = '';
+        document.getElementById('ordersBody').replaceChildren();
+      }
     }
+
     async function runAction(order, action) {
       const body = {};
-      if (action === 'deliver') { const payload=prompt('Enter the delivery content to send to the customer:'); if (!payload?.trim()) return; body.payload=payload.trim(); }
-      if (action === 'refund' && !confirm('Mark this order as refunded? This does not initiate a provider refund.')) return;
-      try { const response=await fetch(`/api/admin/orders/${encodeURIComponent(order.botOrderId || order.id)}/${action}`,{method:'POST',headers:{Authorization:`Bearer ${token()}`,'Content-Type':'application/json'},body:JSON.stringify(body)}); const result=await response.json(); if(!response.ok||!result.success) throw new Error(result.message||'Action failed.'); await loadOrders(); }
-      catch(err){document.getElementById('ordersError').textContent=err.message||'Action failed.';}
-    }
-    async function loadSupplierOrders(){
-      const panel=document.getElementById('supplierOrdersPanel'),message=document.getElementById('supplierOrdersMessage'),error=document.getElementById('supplierOrdersError'),body=document.getElementById('supplierOrdersBody');
-      panel.hidden=false;message.textContent='Loading supplier order history…';error.textContent='';body.replaceChildren();
+      if (action === 'deliver') {
+        const payload = await openAdminDialog({
+          title: 'Send Order Delivery',
+          description: `Provide the credentials or license details to fulfill order ${order.id}.`,
+          inputLabel: 'Delivery payload',
+          inputPlaceholder: 'Account credentials, activation link, or license code...',
+          multiline: true,
+          required: true,
+          confirmLabel: 'Deliver Order',
+        });
+        if (!payload || !payload.trim()) return;
+        body.payload = payload.trim();
+      }
+      if (action === 'refund') {
+        const ok = await openAdminDialog({
+          title: 'Mark Order as Refunded?',
+          description: `Order ${order.id} will be recorded as Refunded in CreditLog. This does not initiate an external gateway refund.`,
+          confirmLabel: 'Mark Refunded',
+          danger: true,
+        });
+        if (!ok) return;
+      }
       try {
-        const vendorId=document.getElementById('supplierOrderVendor').value;
-        const query=vendorId?`?vendorId=${encodeURIComponent(vendorId)}`:'';
-        const response=await fetch(`/api/admin/supplier/orders${query}`,{headers:{Authorization:`Bearer ${token()}`}});
-        const result=await response.json();
-        if(response.status===401){logoutUser();return;}
-        if(!response.ok||!result.success)throw new Error(result.message||'Could not load supplier order history.');
-        message.textContent=`${result.count} supplier orders · ${result.supplier}`;
-        for(const order of result.orders||[]){const row=document.createElement('tr');for(const key of ['orderCode','product','amount','quantity','status','createdAt']){const cell=document.createElement('td');cell.textContent=String(order[key]??'—')||'—';row.appendChild(cell);}body.appendChild(row);}
-        if(!result.count)message.textContent='No supplier orders found.';
-      }catch(err){error.textContent=err.message||'Could not load supplier order history.';message.textContent='';}
+        const response = await fetch(`/api/admin/orders/${encodeURIComponent(order.botOrderId || order.id)}/${action}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Action failed.');
+        if (typeof showToast === 'function') showToast(`Order ${order.id} updated (${action}).`);
+        await loadOrders();
+      } catch (err) {
+        document.getElementById('ordersError').textContent = err.message || 'Action failed.';
+        if (typeof showToast === 'function') showToast(err.message || 'Action failed.', 'error');
+      }
     }
-    async function loadSupplierOptions(){
-      const select=document.getElementById('supplierOrderVendor');
+
+    async function loadSupplierOrders() {
+      const panel = document.getElementById('supplierOrdersPanel');
+      const message = document.getElementById('supplierOrdersMessage');
+      const error = document.getElementById('supplierOrdersError');
+      const body = document.getElementById('supplierOrdersBody');
+      panel.hidden = false;
+      message.textContent = 'Loading supplier order history…';
+      error.textContent = '';
+      body.replaceChildren();
       try {
-        const response=await fetch('/api/admin/reseller/vendors',{headers:{Authorization:`Bearer ${token()}`}});
-        const result=await response.json();
-        if(!response.ok||!result.success)throw new Error();
+        const vendorId = document.getElementById('supplierOrderVendor').value;
+        const query = vendorId ? `?vendorId=${encodeURIComponent(vendorId)}` : '';
+        const response = await fetch(`/api/admin/supplier/orders${query}`, { headers: { Authorization: `Bearer ${token()}` } });
+        const result = await response.json();
+        if (response.status === 401) { logoutUser(); return; }
+        if (!response.ok || !result.success) throw new Error(result.message || 'Could not load supplier order history.');
+        message.textContent = `${result.count} supplier orders · ${result.supplier}`;
+        for (const order of result.orders || []) {
+          const row = document.createElement('tr');
+          for (const key of ['orderCode', 'product', 'amount', 'quantity', 'status', 'createdAt']) {
+            const cell = document.createElement('td');
+            cell.textContent = String(order[key] ?? '—') || '—';
+            row.appendChild(cell);
+          }
+          body.appendChild(row);
+        }
+        if (!result.count) message.textContent = 'No supplier orders found.';
+      } catch (err) {
+        error.textContent = err.message || 'Could not load supplier order history.';
+        message.textContent = '';
+      }
+    }
+
+    async function loadSupplierOptions() {
+      const select = document.getElementById('supplierOrderVendor');
+      try {
+        const response = await fetch('/api/admin/reseller/vendors', { headers: { Authorization: `Bearer ${token()}` } });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error();
         select.replaceChildren();
-        for(const vendor of result.vendors||[]){const option=document.createElement('option');option.value=vendor.id;option.textContent=vendor.name+(vendor.isDefault?' · Primary':'');select.appendChild(option);}
-        if(!select.options.length){const option=document.createElement('option');option.value='';option.textContent='Primary supplier';select.appendChild(option);}
-      }catch{select.replaceChildren();const option=document.createElement('option');option.value='';option.textContent='Primary supplier';select.appendChild(option);}
+        for (const vendor of result.vendors || []) {
+          const option = document.createElement('option');
+          option.value = vendor.id;
+          option.textContent = vendor.name + (vendor.isDefault ? ' · Primary' : '');
+          select.appendChild(option);
+        }
+        if (!select.options.length) {
+          const option = document.createElement('option');
+          option.value = '';
+          option.textContent = 'Primary supplier';
+          select.appendChild(option);
+        }
+      } catch {
+        select.replaceChildren();
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'Primary supplier';
+        select.appendChild(option);
+      }
     }
-    document.getElementById('refreshOrders').addEventListener('click',loadOrders);document.getElementById('refreshSupplierOrders').addEventListener('click',loadSupplierOrders);loadOrders();loadSupplierOptions();
+
+    document.querySelectorAll('[data-order-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeStatusFilter = btn.getAttribute('data-order-status') || 'all';
+        document.querySelectorAll('[data-order-status]').forEach(chip => {
+          chip.classList.toggle('active', chip === btn);
+        });
+        renderFilteredOrders();
+      });
+    });
+
+    document.getElementById('orderSearchInput').addEventListener('input', renderFilteredOrders);
+    document.getElementById('refreshOrders').addEventListener('click', loadOrders);
+    document.getElementById('refreshSupplierOrders').addEventListener('click', loadSupplierOrders);
+
+    const urlSearch = new URLSearchParams(window.location.search).get('search');
+    if (urlSearch) {
+      document.getElementById('orderSearchInput').value = urlSearch;
+    }
+
+    loadOrders();
+    loadSupplierOptions();
   </script>
 </body>
 </html>
